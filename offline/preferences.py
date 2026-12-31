@@ -149,7 +149,8 @@ def recurrent_edits(rows, entries, labels):
             "clips": len(clips),
             "later": {},
         }
-        if pos == "句末" and remove:
+        # Delimiters reflect the surrounding editor, not a global rewrite.
+        if pos == "句末" and remove and not re.search(r"[（）()]", remove + add):
             counts = defaultdict(Counter)
             first = min(days)
             for day, old, new, place in eligible:

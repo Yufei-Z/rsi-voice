@@ -85,6 +85,7 @@ def signature(dataset):
         "asr_hints.py",
         "hotwords.py",
         "layout.py",
+        "parentheses.py",
         "hesitations.py",
         "spelling.py",
         "numerals.py",

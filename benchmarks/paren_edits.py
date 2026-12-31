@@ -6,29 +6,29 @@ from pathlib import Path
 from benchmarks.agent import private_home, test_app, trial
 from benchmarks.tasks import as_pcm, cases, load
 
-# Prefix, selection, suffix, then the expected change to the dictation's ending.
-# None = keep the whole dictation. "" = omit the stop, use the existing closer.
+# Prefix, selection, suffix, then whether to omit a terminal full stop.
 CASES = (
-    ("open", "p05", "备注（", "", "", "）"),
-    ("pair", "p05", "备注（", "", "）。请确认。", ""),
-    ("selected", "p05", "🚲 备注（", "旧🚀", "），可以上门。", ""),
-    ("stop", "p05", "备注（", "", "。", "）"),
-    ("plain", "p05", "备注：", "", "", None),
-    ("closed", "p05", "之前（已确认）。", "", "", None),
-    ("continued", "p05", "备注（注意，", "", "", "）"),
-    ("question", "p04", "想问一句（", "", "", "）"),
-    ("question-pair", "p04", "想问一句（", "", "）", ""),
-    ("ascii", "n05", "电量(", "", "", ")"),
-    ("ascii-pair", "n05", "电量(", "旧数据", ")。", ""),
-    ("code", "n02", "柜号（", "", "", "）"),
-    ("negation", "p02", "建议（", "", "，避免重复。", "）"),
-    ("heading", "p01", "计划（", "", "）已确认。", ""),
-    ("quantity", "n03", "说明（", "旧数据", "", "）"),
-    ("repair", "r01", "备注（", "", "", "）"),
-    ("nonempty", "b04", "安排（", "", "见面）", ""),
-    ("middle", "n03", "共计（", "", "），详见公告。", ""),
-    ("paragraph", "p01", "行程（", "", "\n下一段", "）"),
-    ("normal", "p02", "提示：", "", "", None),
+    ("open", "p05", "备注（", "", "", True),
+    ("pair", "p05", "备注（", "", "）。请确认。", True),
+    ("selected", "p05", "🚲 备注（", "旧🚀", "），可以上门。", True),
+    ("stop", "p05", "备注（", "", "。", True),
+    ("plain", "p05", "备注：", "", "", False),
+    ("closed", "p05", "之前（已确认）。", "", "", False),
+    ("continued", "p05", "备注（注意，", "", "", True),
+    ("question", "p04", "想问一句（", "", "", True),
+    ("question-pair", "p04", "想问一句（", "", "）", True),
+    ("ascii", "n05", "电量(", "", "", True),
+    ("ascii-pair", "n05", "电量(", "旧数据", ")。", True),
+    ("code", "n02", "柜号（", "", "", True),
+    ("negation", "p02", "建议（", "", "，避免重复。", True),
+    ("heading", "p01", "计划（", "", "）已确认。", True),
+    ("quantity", "n03", "说明（", "旧数据", "", True),
+    ("repair", "r01", "备注（", "", "", True),
+    ("nonempty", "b04", "安排（", "", "见面）", True),
+    ("middle", "n03", "共计（", "", "），详见公告。", True),
+    ("paragraph", "p01", "行程（", "", "\n下一段", True),
+    ("following", "p05", "备注（", "", "后面另有说明。", True),
+    ("normal", "p02", "提示：", "", "", False),
 )
 
 
@@ -47,10 +47,10 @@ def main():
     passed = exact = 0
     with private_home(args.cache) as home, test_app(home, args) as editor:
         app = editor[0]
-        for label, key, left, old, right, ending in CASES:
+        for label, key, left, old, right, omit in CASES:
             expected = references[key]
-            if ending is not None:
-                expected = expected.removesuffix("。") + ending
+            if omit:
+                expected = expected.removesuffix("。")
             item = {
                 "id": label,
                 "before": left,
@@ -62,9 +62,7 @@ def main():
             # Test the boundary operation independently of ASR punctuation.
             # Keep the fixed reference score as well, including internal commas.
             original = app.repeat_text
-            insertion = (
-                original if ending is None else original.removesuffix("。") + ending
-            )
+            insertion = original.removesuffix("。") if omit else original
             ok = (
                 not row["fallback"]
                 and result == left + insertion + right

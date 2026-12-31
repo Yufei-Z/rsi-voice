@@ -222,6 +222,7 @@ def version():
                 "inference.py",
                 "hotwords.py",
                 "layout.py",
+                "parentheses.py",
                 "self_repair.py",
                 "refinement.py",
                 "numerals.py",

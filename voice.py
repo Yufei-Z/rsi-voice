@@ -19,7 +19,7 @@ from Foundation import NSObject
 import numpy as np
 from opencc import OpenCC
 from menu import MenuBar, preview_policy, KEEP_WARM, RETENTION, STATE, NO_CONTEXT, KEEP_FILLERS, maintain_audio
-from menu import NO_PARENTHESES, NO_REPAIR, NO_FEEDBACK, NO_LEARNING, KEEP_NUMERALS
+from menu import NO_REPAIR, NO_FEEDBACK, NO_LEARNING, KEEP_NUMERALS
 from feedback import parenthesis_context, placement, journal_text, pending_files, read_pending, pending_path, prune_pending
 from feedback_report import PAGE, prioritized, review_queue
 from feedback_runner import Evaluator
@@ -233,7 +233,7 @@ def worker(jobs, events, idle_seconds=300):
                 metrics = {}
                 text = format_text(source_text, job.formatter, engine, context=context.before,
                                    following=context.after, numbers=numbers, cleanup=not KEEP_FILLERS.exists(),
-                                   repair=not NO_REPAIR.exists(), audit=metrics)
+                                   repair=not NO_REPAIR.exists(), audit=metrics, defer_boundary=True)
                 job.refinement = metrics.get("refinement")
             except Exception as exc:
                 logging.warning("Formatting failure: %s", type(exc).__name__)
@@ -660,7 +660,7 @@ class Voice:
         if self.manual or self.pending or self.stream or not self.last:
             return
         self.manual = Paste(Target.capture(allow_web_context=True), self.repeat_text or self.last,
-                            smart_end=not NO_CONTEXT.exists(), parentheses=not NO_PARENTHESES.exists())
+                            smart_end=not NO_CONTEXT.exists())
         self.manual_path = self.last_path
 
     def track_insertion(self, path, paste):
@@ -935,7 +935,6 @@ class Voice:
             if self.paste is None:
                 self.stage = "正在输入"
                 self.paste = Paste(job.target, text, smart_end=not NO_CONTEXT.exists(),
-                                   parentheses=not NO_PARENTHESES.exists(),
                                    omit_empty_period=job.omit_empty_period and not NO_LEARNING.exists())
             try:
                 result = self.paste.poll()

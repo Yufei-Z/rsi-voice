@@ -197,7 +197,7 @@ def snapshot(target, *, both=False):
             return None
 
 
-def at_delivery(field, value, *, parentheses=True):
+def at_delivery(field, value):
     """Read both live edges. An unavailable suffix is different from verified EOF."""
     unknown = None, Surroundings(), False
     if field is None:
@@ -227,7 +227,7 @@ def at_delivery(field, value, *, parentheses=True):
                 return selection, around, complete
         # Some web editors expose only ranges or a placeholder AXValue. Never
         # infer full-document offsets or a feedback anchor from that placeholder.
-        n = min(pos, CONTEXT_LIMIT) if parentheses else 0
+        n = min(pos, CONTEXT_LIMIT)
         left = _range(field, pos - n, n, True) or ""
         count = min(size - end, CONTEXT_LIMIT) if size is not None else 1
         right = _range(field, end, count, False)

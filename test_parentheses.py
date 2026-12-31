@@ -12,80 +12,84 @@ from parentheses import in_parentheses
 
 
 class ParenthesisRules(unittest.TestCase):
-    def test_stops_and_literal_marks(self):
+    def test_only_remove_a_stop_without_adding_or_swallowing_any_bracket(self):
         for text, expected in [
-            ("周五。", "周五）"),
-            ("周五", "周五）"),
-            ("周五。请提前确认。", "周五。请提前确认）"),
-            ("也许吧……", "也许吧……）"),
-            ("也许吧...", "也许吧...）"),
-            ("延期？", "延期？）"),
-            ("好！", "好！）"),
-            ("右侧是3.14", "右侧是3.14）"),
-            ("Status OK.", "Status OK）"),
-            ("U.S.", "U.S.）"),
-            ("说明（分两步）。", "说明（分两步））"),
-            ("说明（分两步）", "说明（分两步））"),
+            ("周五。", "周五"),
+            ("周五", "周五"),
+            ("周五。请提前确认。", "周五。请提前确认"),
+            ("也许吧……", "也许吧……"),
+            ("也许吧...", "也许吧..."),
+            ("延期？", "延期？"),
+            ("好！", "好！"),
+            ("右侧是3.14", "右侧是3.14"),
+            ("Status OK.", "Status OK"),
+            ("U.S.", "U.S."),
+            ("说明（分两步）。", "说明（分两步）"),
             ("完成）", "完成）"),
-            ("完成）。", "完成）"),
-            ("完成。）", "完成）"),
+            ("完成）。", "完成）。"),
+            ("完成），下一项。", "完成），下一项。"),
+            ("两行。\n例子。", "两行。\n例子。"),
+            ("。", "。"),
         ]:
-            with self.subTest(text=text):
-                self.assertEqual(
-                    in_parentheses(text, "正文（", "", tail_known=True), expected
-                )
-                self.assertEqual(
-                    in_parentheses(text, "正文（", "）。", tail_known=True),
-                    expected[:-1],
-                )
+            for left in ("正文（", "补充( ", "甲（括号（例）", "甲（另加("):
+                for right in ("", "）。", "），后文", "下一句话", " )", "后文（示例）"):
+                    with self.subTest(text=text, left=left, right=right):
+                        self.assertEqual(in_parentheses(text, left, right), expected)
 
-    def test_decline_ambiguous_or_unreadable_boundaries(self):
-        for text, left, right, known in [
-            ("新词。", "", "）", True),
-            ("新词。", "上文（原文）", "）", True),
-            ("新词。", "甲（", "", False),
-            ("新词。", "甲（", "，后面", False),
-            ("新词。", "甲（", "还在句中", True),
-            ("新词。", "甲（", ".pdf", True),
-            ("新词。", "甲（", ".1", True),
-            ("插入（此处。", "甲（", "", True),
-            ("插入）此处。", "甲（", "", True),
-            ("保留（成对)。", "甲（", "", True),
-            ("两行。\n例子。", "甲（", "", True),
-            ("。", "甲（", "", True),
-            ("", "甲（", "", True),
-        ]:
-            with self.subTest(text=text, left=left, right=right):
-                self.assertIsNone(in_parentheses(text, left, right, tail_known=known))
+    def test_outside_or_ambiguous(self):
+        for left in ("正文", "甲（说明）", "甲（\n下一行", "上文（原文）"):
+            self.assertIsNone(in_parentheses("正文。", left, "）"))
+        self.assertIsNone(in_parentheses("正文。", "甲（", "", tail_known=False))
+        for text in ("插入（此处。", "插入）此处。", "保留（成对)。"):
+            self.assertEqual(in_parentheses(text, "甲（", ""), text)
 
-    def test_existing_closer_or_nested_brackets(self):
-        for left, right, known, expected in [
-            ("甲（", "）", False, "新"),
-            ("甲（", " )后文", True, "新"),
-            ("甲（", "已有词（例）在后面）", True, "新"),
-            ("甲（", "，后文（注）", True, "新）"),
-            ("甲（括号（例）", "", True, "新）"),
-            ("甲（另加(", " ", True, "新)"),
-            ("甲（", "\n下一行", False, "新）"),
-        ]:
-            self.assertEqual(
-                in_parentheses("新。", left, right, tail_known=known), expected
-            )
+    def test_auto_and_model_rewrites_respect_the_caret(self):
+        from unittest.mock import Mock
+
+        from layout import AUTO, QWEN, format_text, messages
+
+        engine = Mock()
+        original = "记得带上雨伞。"
+        self.assertEqual(
+            format_text(original, AUTO, engine, "备注（", following="后文"),
+            "记得带上雨伞",
+        )
+        engine.request.assert_not_called()
+        # Even a model trying to close the bracket cannot append it.
+        engine.request.return_value = "记得带上雨伞）。"
+        self.assertEqual(
+            format_text(original, QWEN, engine, "备注（", following="）。"),
+            "记得带上雨伞",
+        )
+        self.assertIn("不要补写圆括号", messages(original, "备注（")[0]["content"])
+        self.assertNotIn(
+            "不要补写圆括号", messages(original, "注（已好）")[0]["content"]
+        )
+        self.assertEqual(
+            format_text(original, AUTO, engine, "备注（", defer_boundary=True), original
+        )
+        self.assertEqual(format_text(original, AUTO, engine, "备注（已好）"), original)
+
+    def test_handwritten_brackets_are_formatting(self):
+        from edit_intent import FORMAT, classify_edit
+        from learning import stage
+
+        self.assertEqual(stage("备注。", "备注。", "备注）"), "标点与格式")
+        self.assertEqual(stage("备注", "备注", "备注）。"), "标点与格式")
+        self.assertEqual(classify_edit("备注。", (2, 3, "）"), None), FORMAT)
+        self.assertEqual(stage("备注。", "备注。", "他处）"), "识别原文")
 
     def test_endings_are_reversible_without_any_surrounding_text(self):
         for original, inserted in [
-            ("好。", "好）"),
-            ("好。", "好)"),
-            ("好", "好）"),
             ("好。", "好"),
-            ("好？", "好？）"),
+            ("好", "好"),
+            ("好？", "好？"),
             ("好。", "好。"),
-            ("好）。", "好"),
-            ("好）", "好"),
-            ("完成（初版）。", "完成（初版））"),
+            ("完成（初版）。", "完成（初版）"),
         ]:
             with self.subTest(original=original, inserted=inserted):
                 meta = journal.insertion_metadata(original, inserted)
+                self.assertNotIn("boundary_close", meta)
                 self.assertEqual(
                     journal.standalone_text(dict(text=inserted, **meta)), original
                 )
@@ -128,9 +132,12 @@ class ParenthesisRules(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     feedback.journal_text(key, feedback.digest("相邻内容测试）"))
-                log.write_text(json.dumps({"text": "测试。", "audio": key}) + "\n")
-                for candidate in ("测试）", "测试)"):
-                    self.assertEqual(
-                        feedback.journal_text(key, feedback.digest(candidate)),
-                        candidate,
-                    )
+                log.write_text(
+                    json.dumps({"text": "测试", "standalone_end": "。", "audio": key})
+                    + "\n"
+                )
+                self.assertEqual(
+                    feedback.journal_text(key, feedback.digest("测试。")), "测试。"
+                )
+                with self.assertRaises(ValueError):
+                    feedback.journal_text(key, feedback.digest("测试）"))

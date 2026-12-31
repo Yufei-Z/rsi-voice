@@ -46,19 +46,10 @@ _ENDS = "，、。；：！？.,:;!?)） \t\u3000\u00a0"
 
 
 def insertion_metadata(original, delivered):
-    if delivered == original:
+    if not delivered or not original.startswith(delivered):
         return {}
-    added = delivered.endswith(("）", ")")) and not original.startswith(delivered)
-    base = delivered[:-1] if added else delivered
-    if not base or not original.startswith(base):
-        return {}
-    suffix = original[len(base):]
-    if len(suffix) > 8 or suffix.strip(_ENDS):
-        return {}
-    meta = {"boundary_close": True} if added else {}
-    if suffix:
-        meta["standalone_end"] = suffix
-    return meta
+    suffix = original[len(delivered):]
+    return {"standalone_end": suffix} if 0 < len(suffix) <= 8 and not suffix.strip(_ENDS) else {}
 
 
 def standalone_text(row):
@@ -67,6 +58,7 @@ def standalone_text(row):
     suffix = row.get("standalone_end", "")
     if not isinstance(suffix, str) or len(suffix) > 8 or suffix.strip(_ENDS):
         return text
+    # Read older logs that predate punctuation-only handling.
     if row.get("boundary_close") is True:
         if len(text) <= 1 or not text.endswith(("）", ")")):
             return text

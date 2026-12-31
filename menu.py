@@ -26,7 +26,6 @@ PREVIEW_MODES = {
 }
 NO_REPAIR = STATE / "no-repair"
 NO_CONTEXT = STATE / "no-context"
-NO_PARENTHESES = STATE / "no-parentheses"
 KEEP_FILLERS = STATE / "keep-fillers"
 KEEP_NUMERALS = STATE / "keep-numerals"
 NO_FEEDBACK = STATE / "no-feedback"
@@ -217,9 +216,7 @@ class MenuBar(NSObject):
                 items.append(add(o.labels[value],action=lambda sender,i=index,k=j:o.choose(i,k),parent=sub))
             self.models.append((row,label,items))
         self.use_context = add("参考光标前后文（各 160 字）", action=lambda _:self.switch(NO_CONTEXT))
-        self.use_context.setToolTip_("排版参考选区两侧。粘贴前再看右侧标点，避免重复。前后文仅供本次本地处理。")
-        self.parentheses = add("补齐圆括号", action=lambda _:self.switch(NO_PARENTHESES))
-        self.parentheses.setToolTip_("在圆括号里听写时省去末句号，末尾缺右括号就补齐。需要开启参考光标前后文。")
+        self.use_context.setToolTip_("参考选区两侧，避免重复标点。括号内省略末句号，括号由你自己输入。")
         self.use_digits = add("数字优先用 0–9", action=lambda _:self.switch(KEEP_NUMERALS))
         self.use_digits.setToolTip_("转换明确的编号、数值和百分比，保留前导零。取消勾选可保留识别器原来的写法。")
         self.clean_pauses = add("清理口头停顿和重复起头", action=lambda _:self.switch(KEEP_FILLERS))
@@ -288,10 +285,7 @@ class MenuBar(NSObject):
         self.preview_row.setEnabled_(bool(supports_preview and not o.stream))
         for key, choice in self.preview_items.items():
             choice.setState_(int(key == mode))
-        context = not NO_CONTEXT.exists()
-        self.use_context.setState_(int(context))
-        self.parentheses.setEnabled_(context)
-        self.parentheses.setState_(int(context and not NO_PARENTHESES.exists()))
+        self.use_context.setState_(int(not NO_CONTEXT.exists()))
         self.use_digits.setState_(int(not KEEP_NUMERALS.exists()))
         self.clean_pauses.setState_(int(not KEEP_FILLERS.exists()))
         from layout import AUTO, QWEN

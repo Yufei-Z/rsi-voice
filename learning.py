@@ -414,6 +414,11 @@ def apply_preferences(text, *, options=None):
 def stage(raw, original, corrected):
     if original == corrected:
         return "原稿正确"
+    # A user may add a closing bracket to finish an aside, even if ASR
+    # transcribed the entire spoken content correctly.
+    if (re.sub(r"[。()（）]", "", original) == re.sub(r"[。()（）]", "", corrected)
+            and any(mark in original + corrected for mark in "（）()")):
+        return "标点与格式"
     if not raw:
         return "无法归因"
     if raw == corrected:

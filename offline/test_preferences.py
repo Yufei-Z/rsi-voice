@@ -12,14 +12,20 @@ def key(i, day=1):
 
 
 class PreferenceTests(unittest.TestCase):
+    def test_manual_brackets_are_only_counted(self):
+        rows = [(key(1), "请回电。", "请回电）"), (key(2, 2), "下班后。", "下班后）")]
+        (pattern,) = shadow(rows, {}, set())["repeated"]["patterns"]
+        self.assertEqual(pattern["clips"], 2)
+        self.assertEqual(pattern["later"], {})
+
     def test_cross_day_mark_discovery_has_negative_controls(self):
         rows = [
-            (key(0), "请回电。", "请回电）"),
-            (key(1), "方便时回电。", "方便时回电）"),
-            (key(2, 2), "明天下午。", "明天下午）"),
+            (key(0), "请回电。", "请回电！"),
+            (key(1), "方便时回电。", "方便时回电！"),
+            (key(2, 2), "明天下午。", "明天下午！"),
             (key(3, 2), "今天回电。", "明天回电。"),
             (key(4, 2), "看到请回复。", "看到请回复"),
-            (key(5, 2), "放在这里。", "放在这里）"),
+            (key(5, 2), "放在这里。", "放在这里！"),
         ]
         entries = {
             key(2, 2): {"text": "明天下午。", "parenthesis": "open"},
@@ -29,7 +35,7 @@ class PreferenceTests(unittest.TestCase):
         data = shadow(rows + [rows[0]], entries, {key(5, 2)})["repeated"]
         self.assertEqual(len(data["patterns"]), 1)
         first = data["patterns"][0]
-        self.assertEqual(first["name"], "句末把「。」改成「）」")
+        self.assertEqual(first["name"], "句末把「。」改成「！」")
         self.assertEqual((first["days"], first["clips"]), (2, 3))
         self.assertEqual(first["later"]["全部"], {"wins": 1, "ties": 1, "worse": 1})
         self.assertEqual(first["later"]["紧跟左括号且右侧为空"]["wins"], 1)

@@ -226,24 +226,24 @@ class BothSides(unittest.TestCase):
 
     def test_parentheses_are_checked_on_the_live_selection(self):
         for left, old, right, spoken, expected in [
-            ("备注（", "", "", "下午见。", "下午见）"),
+            ("备注（", "", "", "下午见。", "下午见"),
             ("备注（", "", "）。", "下午见。", "下午见"),
-            ("备注（", "", "，然后回家。", "下午见。", "下午见）"),
+            ("备注（", "", "，然后回家。", "下午见。", "下午见"),
             ("备注（", "", "，之后再议）", "下午见。", "下午见"),
             ("🚲备注（", "旧🐿️", "）完", "下周五。", "下周五"),
-            ("🚲备注（", "旧🐿️", "", "下周五。", "下周五）"),
-            ("备注(", "", "", "大约3.14。", "大约3.14)"),
+            ("🚲备注（", "旧🐿️", "", "下周五。", "下周五"),
+            ("备注(", "", "", "大约3.14。", "大约3.14"),
             ("备注( ", "", " )", "大约3.14。", "大约3.14"),
-            ("这里（例如", "", "", "橙子。", "橙子）"),
-            ("问题（", "", "", "有空吗？", "有空吗？）"),
+            ("这里（例如", "", "", "橙子。", "橙子"),
+            ("问题（", "", "", "有空吗？", "有空吗？"),
             ("问题（", "", "）", "有空吗？", "有空吗？"),
-            ("问题（", "", "", "可以！", "可以！）"),
+            ("问题（", "", "", "可以！", "可以！"),
             ("原来（到此）", "", "", "新句。", "新句。"),
             ("没括号", "", "。", "新句。", "新句"),
             ("原来", "（选中）", "", "替换。", "替换。"),
-            ("只保留（", "", "\n下一行", "第一行。", "第一行）"),
+            ("只保留（", "", "\n下一行", "第一行。", "第一行"),
             ("没有跨行（\n", "", "", "新句。", "新句。"),
-            ("补充（", "", "右边还有正文", "不确定。", "不确定。"),
+            ("补充（", "", "右边还有正文", "不确定。", "不确定"),
         ]:
             with self.subTest(left=left, old=old, right=right, spoken=spoken):
                 self.fill(left, old, right)
@@ -262,21 +262,19 @@ class BothSides(unittest.TestCase):
         with patch("delivery.attr", side_effect=lambda f, k: self.values.get(k)):
             self.fill("🚲（", "", "")
             p._prepare()
-            self.assertEqual(p.text, "补充）")
+            self.assertEqual(p.text, "补充")
             self.fill("新位置", "", "")
             p._prepare()
             self.assertEqual(p.text, "补充。")
             self.fill("（", "", "）")
             p._prepare()
             self.assertEqual(p.text, "补充")
-            for options in ({"smart_end": False}, {"parentheses": False}):
-                disabled = Paste(self.t, "补充。", **options)
-                disabled._prepare()
-                self.assertEqual(disabled.text, "补充。")
-            self.fill("（", "", "。")
-            disabled = Paste(self.t, "补充。", parentheses=False)
+            disabled = Paste(self.t, "补充。", smart_end=False)
             disabled._prepare()
-            self.assertEqual(disabled.text, "补充")
+            self.assertEqual(disabled.text, "补充。")
+            self.fill("（", "", "。")
+            p._prepare()
+            self.assertEqual(p.text, "补充")
             self.values.update(ProtectedContent=True)
             with self.assertRaises(PermissionError):
                 p._prepare()
@@ -286,7 +284,7 @@ class BothSides(unittest.TestCase):
         self.fill("🚲描述（", "", "")
         with patch("delivery.attr", return_value=None):
             p._prepare()
-            self.assertEqual(p.text, "备注）")
+            self.assertEqual(p.text, "备注")
             self.values.pop("NumberOfCharacters")
             p._prepare()
             self.assertEqual(p.text, "备注。")
@@ -308,7 +306,7 @@ class BothSides(unittest.TestCase):
         self.fill("🚲备注（", "旧字", "")
         with patch("delivery.attr", return_value=""):
             p._prepare()
-            self.assertEqual(p.text, "快到了）")
+            self.assertEqual(p.text, "快到了")
             self.assertIsNone(p.bounds)
             self.fill("🚲备注（", "", "）")
             p._prepare()
@@ -327,10 +325,10 @@ class BothSides(unittest.TestCase):
             self.assertEqual(p.text, "备注。")
             self.fill("短（", "", "，" + "甲" * 180 + "）")
             p._prepare()
-            self.assertFalse(p.text.endswith("）"))
+            self.assertEqual(p.text, "备注")
             self.fill("甲" * 8500 + "（", "", "")
             p._prepare()
-            self.assertEqual(p.text, "备注）")
+            self.assertEqual(p.text, "备注")
             self.assertIsNone(p.bounds)
 
     def test_verified_period_only_in_empty_readable_editor(self):
