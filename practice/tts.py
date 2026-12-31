@@ -23,9 +23,21 @@ def main():
     parser.add_argument("out", type=Path)
     parser.add_argument("--model", type=Path, default=MODEL)
     parser.add_argument("--take", type=int, default=0)
+    parser.add_argument(
+        "--tasks",
+        action="store_true",
+        help="Synthesize the input-method comparison tasks",
+    )
     parser.add_argument("--only", nargs="*")
     args = parser.parse_args()
-    lines = json.loads(LINES.read_text())
+    if args.tasks:
+        tasks = LINES.parents[1] / "benchmarks/tasks.json"
+        lines = {
+            t["id"]: (("vivian", "serena")[i % 2], t["spoken"])
+            for i, t in enumerate(json.loads(tasks.read_text(encoding="utf8")))
+        }
+    else:
+        lines = json.loads(LINES.read_text())
     args.out.mkdir(exist_ok=True, parents=True)
     model = load_model(str(args.model.resolve(strict=True)))
     for n, (key, (speaker, line)) in enumerate(lines.items()):

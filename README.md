@@ -1,12 +1,12 @@
-# Self Harness · 听写
+# 一拍 · 语音输入法
 
-一个在 Apple Silicon Mac 上运行的中文语音输入工具。点进输入框，按下 **⌥ Option + ⌘ Command** 再松开，开口说话。再按一次，文字就会填进原来的输入框。
+一拍在 Apple Silicon Mac 本地完成识别、断句和输入。点进输入框，同时按下 **⌥ Option + ⌘ Command** 再松开，开口说话。再按一次结束，按 **Esc** 放弃。
 
-有时候，说完一句话之后，最值得保留的是你亲手改过的那几个字。
+它是 **Self Harness** 系列的第一个项目。你在输入框里亲手改过的几个字，可以帮助你改进听写，也能用来复盘自己的表达。
 
-**[下载「停一拍」离线练习](https://github.com/Yufei-Z/self-harness/releases/download/pause-v1.0/pause.html)**　·　[看评测方法和结果](benchmarks/README.md)　·　[安装听写](#安装听写)
+**[下载「停一拍」离线练习](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.0/pause.html)**　·　[下载 30 题输入法对测](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.0/compare.html)　·　[看评测方法和结果](benchmarks/README.md)　·　[安装听写](#安装听写)
 
-[![停一拍第一课的播放器、七次对听练习和自检计时器](docs/preview.png)](https://github.com/Yufei-Z/self-harness/releases/download/pause-v1.0/pause.html)
+[![停一拍第一课的播放器、七次对听练习和自检计时器](docs/preview.png)](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.0/pause.html)
 
 ## 为什么做这个工具
 
@@ -18,11 +18,17 @@
 
 ## 先试一课
 
-下载 [pause.html](https://github.com/Yufei-Z/self-harness/releases/download/pause-v1.0/pause.html)，用浏览器打开，无需安装听写。第一课把同一组音频拼成两版。字、音色和时长都相同，只挪了停顿的位置。你更愿意听哪一版？
+下载 [pause.html](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.0/pause.html)，用浏览器打开，无需安装听写。第一课把同一组音频拼成两版。字、音色和时长都相同，只挪了停顿的位置。你更愿意听哪一版？
 
 七次练习包括停顿、提问、连接词、区分观察与推测、先说建议、留出回答时间。页面配有波形、变速、文字对照、重讲计时和自检。只保存勾选，不开麦克风。所有示范都用虚构台词与 [Qwen3-TTS 预设音色](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit) 在本地合成。
 
 离线打开后，进入「表达习惯」可选取自己的每日听写日志。页面在内存里按录音去重，只显示汇总词频。也可以直接看虚构样本。[练习源码和重建方法](practice/README.md)
+
+## 用同一段声音测不同的输入法
+
+[下载对测页](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.0/compare.html)，在本地浏览器中打开。选好计分栏与系统输入法，在倒数期间启动听写，听完后停录。页面会比较整个编辑框、保留失败题，并分别显示正文、标点与空格的差异。它不会替你切换系统输入法，也不使用麦克风。第三方输入法可能把声音发到云端，建议只用页面内的合成样本。
+
+例如，预置的文本为「🚲 试骑时间是**周二下午**。请自备头盔。」选中加粗部分说「周四上午」，理想结果是「🚲 试骑时间是**周四上午**。请自备头盔。」这里要检查原来的句号、选区和后文是否完整。具体条件和各组结果见 [输入法对测](benchmarks/README.md#输入法对测)。
 
 ## 安装听写
 
@@ -31,15 +37,15 @@
 先将项目放到打算长期保留的目录。以下命令会构建一个只在菜单栏显示的本地应用。
 
 ```bash
-git clone https://github.com/Yufei-Z/self-harness.git
-cd self-harness
+git clone https://github.com/Yufei-Z/yipai-voice.git
+cd yipai-voice
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 uv venv --python 3.12 .venv-mlx
 uv pip install --python .venv-mlx/bin/python -r requirements-mlx.txt
 .venv/bin/python download_models.py
 .venv/bin/python build_app.py
-open "$HOME/Applications/听写.app"
+open "$HOME/Applications/一拍语音输入法.app"
 ```
 
 - 首次使用要允许麦克风。自动输入和校对目标输入框需要「系统设置 → 隐私与安全性 → 辅助功能」中的听写权限。应用将日志写到文稿目录，系统可能另行提示。如首次授权后仍无法输入，退出并重新打开听写。
@@ -59,6 +65,7 @@ open "$HOME/Applications/听写.app"
 | 放弃本次听写 | 按 Esc |
 | 再插入一次 | 选好输入位置，按 ⌃⌥⌘V，或点「插入上次听写」 |
 | 重听、换模型重试 | 进入「录音与历史」。重试会更新结果，不会重复输入 |
+| 用固定题测不同输入法 | 「反馈与优化 → 输入法对测 · 30 题」 |
 | 打开离线表达练习 | 「反馈与优化 → 停一拍 · 表达练习」 |
 | 看哪些字改过 | 「反馈与优化 → 今天的修改」 |
 | 检查改动是否有帮助 | 「反馈与优化 → 复核修改」或「查看优化报告」 |
@@ -66,12 +73,20 @@ open "$HOME/Applications/听写.app"
 
 录音时在鼠标附近预览。文字最终写到有插入光标的编辑区，移一下鼠标不会改变目的地。切换窗口、编辑器无法读回内容、权限不足或遇到受保护的剪贴板时，自动输入可能无法确认。先看一眼目标框再补插，可以避免重复。预览使用分段识别和重叠校对，停止后才尝试正式上屏。
 
+### 数字和光标
+
+- **数字优先用 0–9** 默认开启。单独说“一四六七”或“一千四百六十七”都写成 `1467`，号码保留开头的零。遇到“周一”“一两分钟”、带引号的字面内容或不明确的省略读法，会尽量保留原样。这一步是本地格式转换，不能补回漏听或听错的数字。
+- **参考光标前后文** 默认开启。停止时取当前选区前后各最多 160 个字符，跳过选中的旧文字，供本机核对专名。临近写入时再检查光标右侧，已有逗号、句号、问号等标点时，省掉听写末尾多余的标点，保留编辑器原文。
+- 两项可分别关闭。关闭前后文会同时停用右侧标点检查。仅基础排版不把上下文送给模型，写入时仍可检查标点。历史重试不读编辑器。受保护字段、应用未提供范围或焦点不确定时，可能无法消除重复标点。
+
 ## 个性化怎样生效
 
 1. **采集**。只有能核实前后边界的插入才进入自动观察。应用在同一输入框内最多观察两分钟，只保存相对于听写结果的局部改动。撤销、换窗口、连续追加文字、受保护字段等可能不产生记录。一段话可以有多处差异。记录数无法直接代表错误率。
 2. **复核**。本地规则和小模型初分语义、格式和疑似识别问题。待确认的改动不当作正确答案。你可以标为纠错、个人风格或原稿正确，也可以不处理。
 3. **回放**。候选术语需要重复确认，还要在发现之后的至少两条独立纠错录音上同时改善识别和最终文字。对照样本出现退步、关键项风险或耗时中位数增加超过 150 ms 时，会保留原方案。
 4. **应用**。只采用通过验证的术语和有限的排版偏好，例如英文大小写和中英文间距。不会自动微调模型权重，也不会把每个改过的词塞进词表。可以分别关闭「自动记录听写内的修改」和「使用验证过的热词和排版偏好」。
+
+如果想知道日常输入的表现，可运行 `.venv/bin/python -m offline.personal`。它会从仍有录音的已保存听写中固定抽取 40 段，先听声音再独立写目标稿。标注页面放在 `~/Documents/听写日志/优化/个人评测/`。这批题与自动捕捉的改错题分开统计。[个人盲听与回放方法](benchmarks/README.md#个人盲听与改错回放)
 
 ## 数据放在哪里
 
@@ -84,15 +99,15 @@ open "$HOME/Applications/听写.app"
 | `~/Library/Application Support/LocalDictation/` | 偏好开关和运行状态 |
 | `~/.cache/dictation-eval/` 和 `~/.cache/mlx-models/` | 本地模型，权重不包含在本仓库中 |
 
-**本地处理的边界。** 日志是本地明文，文稿目录可能受 iCloud、备份软件或其他同步工具管理。排版可参考光标前最多 160 个字符，可在菜单关闭。自动粘贴会短暂使用系统剪贴板，并尝试在没有新复制操作时恢复原内容。剪贴板历史工具、目标应用和你最终发送内容的平台都有各自的数据处理方式。自动过滤无法覆盖所有敏感内容，口述隐私信息前请考虑这些因素。
+**本地处理的边界。** 日志是本地明文，文稿目录可能受 iCloud、备份软件或其他同步工具管理。应用不把输入框的前后文写入听写日志。辅助功能读回的编辑器文本仅用于本次上下文、定位和局部修改比对。自动粘贴会短暂使用系统剪贴板，并尝试在没有新复制操作时恢复原内容。剪贴板历史工具、目标应用和你最终发送内容的平台都有各自的数据处理方式。自动过滤无法覆盖所有敏感内容，口述隐私信息前请考虑这些因素。
 
 ## 在本地模型上实测
 
-以下结果来自一台 32 GB 的 M1 Pro。用预热过的本地模型逐条重放整段录音，不带个人热词或输入框上下文。
+以下为 [初版评测](https://github.com/Yufei-Z/yipai-voice/tree/d0f3b23/benchmarks)，来自一台 32 GB 的 M1 Pro。用预热过的本地模型逐条重放整段录音，不带个人热词或输入框上下文。
 
 **听清原话。** 在 [FLEURS](https://huggingface.co/datasets/google/fleurs) 普通话测试集的 945 段朗读中，Qwen3-ASR 的字错率为 **7.59%**，单段识别耗时中位数为 **530 毫秒**。Whisper Turbo 分别为 8.77% 和 761 毫秒。Qwen 更常给句末加标点，Whisper 更常保留参考稿中的阿拉伯数字写法。
 
-**整理成稿。** 在 [AASR-Bench](https://huggingface.co/datasets/Andrew0425/AASR-Bench) 的 510 段中文口述中，Qwen3-ASR 加智能断句与参考成稿的字符编辑率为 **38.62%**，把同一份识别稿交给 AgenticASR Refiner 后为 **10.34%**，专用整理步骤耗时中位数 **280 毫秒**。在 76 条口述脚本与成稿相同的样本中，专用整理仍让 17 条的编辑距离增加。它作为独立评测选项提供，日常应用继续默认使用保守的智能断句。
+**整理成稿。** 在 [AASR-Bench](https://huggingface.co/datasets/Andrew0425/AASR-Bench) 的 510 段中文口述中，Qwen3-ASR 加智能断句与参考成稿的字符编辑率为 **38.62%**，把同一份识别稿交给 AgenticASR Refiner 后为 **10.34%**，专用整理步骤耗时中位数 **280 毫秒**。在 76 条口述脚本与成稿相同的样本中，专用整理仍让 17 条的编辑距离增加。全量改写仅用于离线评测。日常默认保留智能断句，另有可选的「改口精简」实验。
 
 [![六种听写方案的成稿编辑率和推理耗时对比。Qwen 加 Refiner 最接近参考成稿，Qwen 仅识别的中位耗时最低。](docs/benchmark.svg)](benchmarks/README.md)
 
@@ -101,9 +116,9 @@ open "$HOME/Applications/听写.app"
 ## 开发与复现
 
 - `voice.py`、`streaming.py` 和 `inference.py` 负责录音编排、预览和本地推理。界面与识别进程通过本地管道通信。
-- `delivery.py`、`clipboard.py` 负责目标校验与剪贴板恢复。`edit_watch.py`、`feedback.py` 和 `eval_feedback.py` 负责观察、保存与回放。
+- `delivery.py`、`clipboard.py` 负责目标校验与剪贴板恢复。`editor_context.py`、`numerals.py` 负责光标上下文与数字写法。`edit_watch.py`、`feedback.py` 和 `eval_feedback.py` 负责观察、保存与回放。
 - `.venv/bin/python -m offline.speech_data` 在本机汇总原稿与整理稿的常用词。命令行把连续英文或数字作为一个单位，练习页按字符计数，两处的归一化分母不同。
 - `.venv/bin/python -m unittest discover -q` 运行测试。安装评测依赖后会额外检查公开数据的评分和音频校验。
-- [评测说明](benchmarks/README.md) 分开评估普通话朗读识别、真实使用场景的口述整理，以及两者的耗时。只公开聚合结果，不附带语料、逐条预测或私人记录。
+- [评测说明](benchmarks/README.md) 分开评估普通话朗读识别、真实使用场景的口述整理，以及两者的耗时。只收录虚构合成音频与汇总分数，不公开用户录音、逐条预测或私人记录。
 
 项目中的模型与数据由各自发布方提供，使用前请查看相应模型卡和数据集条款。

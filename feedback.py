@@ -152,6 +152,23 @@ def read_pending(path, *, metadata=None, journals=None):
     return DIRECTORY / audio, original, result
 
 
+def draft_variants(row):
+    """Manual re-insertion may legitimately restore or omit a sentence ending."""
+    text = row.get("text")
+    if not isinstance(text, str) or not text:
+        return
+    yield text
+    suffix = row.get("standalone_end")
+    marks = "，、。；：！？.,:;!?"
+    if (isinstance(suffix, str) and 0 < len(suffix) <= 8
+            and not suffix.strip(marks + " ")):
+        yield text + suffix
+    if not text.endswith(("...", "……")):
+        trimmed = text.rstrip(marks).rstrip()
+        if trimmed and trimmed != text:
+            yield trimmed
+
+
 def journal_text(audio, base=None, *, journals=None):
     """Use the first logged output for an audit, the matched retry for a patch."""
     if not AUDIO_KEY.fullmatch(audio):
@@ -165,19 +182,15 @@ def journal_text(audio, base=None, *, journals=None):
     for line in journal.read_text(encoding="utf8").splitlines():
         try:
             saved = json.loads(line)
-            if journals is not None:
-                text = saved.get("text")
-                if text:
-                    key = saved["audio"]
+            key = saved["audio"]
+            if journals is None and key != audio:
+                continue
+            for text in draft_variants(saved):
+                if journals is not None:
                     entries.setdefault((key, None), text)
                     entries[(key, digest(text))] = text
-                continue
-            if (
-                saved.get("audio") == audio
-                and saved.get("text")
-                and (base is None or digest(saved["text"]) == base)
-            ):
-                return saved["text"]
+                elif base is None or digest(text) == base:
+                    return text
         except (ValueError, AttributeError, TypeError, KeyError):
             continue
     if journals is not None:

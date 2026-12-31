@@ -26,10 +26,19 @@ class Insertion:
     signature: int
 
     @classmethod
-    def capture(cls, path, target, original, before, after):
+    def capture(cls, path, target, original, before, after, *, bounds=None):
         # Keep only lengths and a per-process hash of surrounding text.
         if not isinstance(before, str) or not isinstance(after, str) or not original:
             return None
+        if bounds is not None:
+            left, end = bounds
+            if not 0 <= left <= end <= len(before):
+                return None
+            prefix, suffix = before[:left], before[end:]
+            if after != prefix + original + suffix:
+                return None
+            return cls(path, target, original, time.monotonic(), len(prefix), len(suffix),
+                       hash((prefix, suffix)))
         if after.count(original) != 1:
             return None
         prefix, _, suffix = after.partition(original)

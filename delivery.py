@@ -1,5 +1,6 @@
 """Remember the focused editor and verify a single paste without moving the caret."""
 import os
+import re
 import time
 from dataclasses import dataclass
 
@@ -8,6 +9,35 @@ import ApplicationServices as AX
 import Quartz as Q
 
 from clipboard import TemporaryClipboard
+
+
+def at_boundary(text, after):
+    """The editor owns its next delimiter. Only alter the text to be inserted."""
+    right = after.lstrip(" \t\u3000\u00a0")
+    if not right or right[0] not in "，、。；：！？….,:;!?":
+        return text
+    if re.match(r"\.[0-9A-Za-z_]", right):
+        return text  # a version, extension, or decimal, not a sentence stop
+    if text.endswith(("...", "……")):
+        return text
+    body = text.rstrip("，、。；：！？.,:;!?").rstrip()
+    return body if body and body != text else text
+
+
+def insertion_bounds(before, selection):
+    """Convert the live UTF-16 selection to Python offsets for exact verification."""
+    if not isinstance(before, str) or not selection or len(before) > 8192:
+        return None
+    pos, length = selection
+    raw = before.encode("utf-16-le")
+    if min(pos, length) < 0 or (pos+length)*2 > len(raw):
+        return None
+    try:
+        left = len(raw[:pos*2].decode("utf-16-le"))
+        right = len(raw[(pos+length)*2:].decode("utf-16-le"))
+        return left, len(before) - right
+    except UnicodeError:
+        return None
 
 
 def attr(element, key):
@@ -91,7 +121,8 @@ def editor(field):
     if field is None or attr(field, "Subrole") == "AXSecureTextField":
         return None
     candidate = attr(field, "EditableAncestor") or field
-    if attr(candidate, "Subrole") == "AXSecureTextField" or attr(candidate, "Enabled") is False:
+    if (attr(candidate, "Subrole") == "AXSecureTextField" or attr(candidate, "ProtectedContent")
+            or attr(candidate, "Enabled") is False):
         return None
     if attr(candidate, "Role") in ("AXTextArea","AXTextField","AXComboBox","AXSearchField"):
         return candidate
@@ -192,6 +223,8 @@ class Target:
         if not AX.AXIsProcessTrusted():
             return None
         app = A.NSWorkspace.sharedWorkspace().frontmostApplication()
+        if app and app.bundleIdentifier() == "com.apple.loginwindow":
+            return None
         front = app.processIdentifier() if app else None
         system = AX.AXUIElementCreateSystemWide()
         AX.AXUIElementSetMessagingTimeout(system, 0.12)
@@ -286,9 +319,13 @@ class Target:
 
 
 class Paste:
-    def __init__(self, target, text):
+    def __init__(self, target, text, *, smart_end=True):
         self.target = target
+        self.original = text
         self.text = text
+        self.smart_end = smart_end
+        self.bounds = None
+        self.exact = False
         self.start = time.monotonic()
         self.sent = None
         self.before = None
@@ -299,6 +336,20 @@ class Paste:
         if self.clipboard is not None:
             self.clipboard.restore()
             self.clipboard = None
+
+    def _prepare(self):
+        from editor_context import at_delivery
+        field = self.target.field
+        if field is not None and (attr(field, "Subrole") == "AXSecureTextField"
+                                   or attr(field, "ProtectedContent") is True):
+            raise PermissionError("Protected text field")
+        self.before = attr(field, "Value")
+        self.text = self.original
+        self.bounds = None
+        if field is not None and self.smart_end:
+            selection, following = at_delivery(field, self.before)
+            self.bounds = insertion_bounds(self.before, selection)
+            self.text = at_boundary(self.original, following)
 
     def poll(self):
         try:
@@ -317,8 +368,14 @@ class Paste:
                 return WECHAT_PASTE if now - self.sent >= .45 else None
             value = attr(self.target.field, "Value")
             if isinstance(value, str) and value != self.before:
+                if self.bounds:
+                    left, end = self.bounds
+                    expected = self.before[:left] + self.text + self.before[end:]
+                    self.exact = value == expected
                 normalized = "".join(value.split())
-                if "".join(self.text.split()) in normalized:
+                token = "".join(self.text.split())
+                prior = "".join(self.before.split()) if isinstance(self.before, str) else ""
+                if self.exact or (token and normalized.count(token) > prior.count(token)):
                     self.after = value
                     return "已输入"
             if now - self.sent > 0.85:
@@ -337,13 +394,15 @@ class Paste:
             self.target = current
         if not self.target.matches(current):
             return None
-        self.before = attr(self.target.field, "Value")
         if self.target.panel:
             # A directed edit cannot fall through to the app behind a popover.
             # Never retry a failed/ambiguous edit with a synthetic Command-V.
             error, writable = AX.AXUIElementIsAttributeSettable(self.target.field, "AXSelectedText", None)
             if error or not writable:
                 return "浮窗不支持直接输入，已保留"
+            self._prepare()
+            if not self.target.matches(Target.capture()):
+                return None
             error = AX.AXUIElementSetAttributeValue(self.target.field, "AXSelectedText", self.text)
             if error:
                 return "浮窗输入未确认，已保留"
@@ -353,6 +412,12 @@ class Paste:
         if not self.clipboard.snapshot():
             return "剪贴板无法安全暂存，听写已保留"
         # Reading a deferred pasteboard item can block or cause a focus change.
+        if not self.target.matches(Target.capture()):
+            self.finish()
+            return None
+        # Clipboard providers can block. Inspect the current caret after the
+        # snapshot and only in the target that was just revalidated.
+        self._prepare()
         if not self.target.matches(Target.capture()):
             self.finish()
             return None

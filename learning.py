@@ -6,6 +6,7 @@ from difflib import SequenceMatcher
 
 from feedback import REPORTS, SENSITIVE, digest
 from hotwords import prompts
+from numerals import normalize_numbers
 
 # Risk classes identify errors and alert the user. They are never substitutions.
 DIRECTIONS = (
@@ -52,7 +53,7 @@ def direction_words(text):
 
 
 def risks(text):
-    return (direction_words(text), NEGATIONS.findall(text.lower()), NUMBERS.findall(text))
+    return (direction_words(text), NEGATIONS.findall(text.lower()), NUMBERS.findall(normalize_numbers(text)))
 
 
 def categories(old, new):

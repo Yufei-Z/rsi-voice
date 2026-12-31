@@ -1,4 +1,4 @@
-"""Constrain local formatter edits to spellings attested in the editor prefix."""
+"""Constrain local formatter edits to spellings attested on either side of the caret."""
 import re
 import unicodedata
 
@@ -82,7 +82,7 @@ def spellings(text, context):
             if not name.islower() and _near(word.lower(), name.lower()):
                 options.setdefault(match.span(), set()).add(name)
 
-    # A Chinese substitution needs a shared neighbour in the prefix, similar
+    # A Chinese substitution needs a shared neighbour in the editor, similar
     # pronunciation, and the model's independent choice at this exact position.
     pairs = {m[1] for m in PAIR.finditer(context)}
     sounds = {}

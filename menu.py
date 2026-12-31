@@ -9,7 +9,7 @@ import ApplicationServices as AX
 from Foundation import NSFileManager, NSObject, NSURL
 
 from journal import AUDIO, cleanup_candidates, recordings
-from feedback import pending_files
+from feedback import pending_files, REPORTS
 
 PRACTICE_PAGE = Path(__file__).resolve().parent / "docs" / "index.html"
 STATE = Path.home() / "Library/Application Support/LocalDictation"
@@ -18,16 +18,21 @@ KEEP_WARM = STATE / "keep-warm"
 WHOLE_ONLY = STATE / "whole-only"
 NO_CONTEXT = STATE / "no-context"
 KEEP_FILLERS = STATE / "keep-fillers"
+KEEP_NUMERALS = STATE / "keep-numerals"
 NO_FEEDBACK = STATE / "no-feedback"
 NO_LEARNING = STATE / "no-learning"
 
 
 def open_practice(_sender):
     """Open the bundled, synthetic workbook without attaching any journal files."""
-    if not PRACTICE_PAGE.is_file() or PRACTICE_PAGE.is_symlink():
+    open_local_page(PRACTICE_PAGE)
+
+
+def open_local_page(page):
+    if not page.is_file() or page.is_symlink():
         A.NSBeep()
         return
-    url = NSURL.fileURLWithPath_(str(PRACTICE_PAGE))
+    url = NSURL.fileURLWithPath_(str(page))
     if not A.NSWorkspace.sharedWorkspace().openURL_(url):
         A.NSBeep()
 
@@ -52,8 +57,8 @@ class MenuBar(NSObject):
         self.item.setAutosaveName_("LocalDictationWave")
         self.item.setBehavior_(0)
         self.item.setVisible_(True)
-        self.item.button().setToolTip_("听写  ·  ⌥⌘")
-        self.menu = A.NSMenu.alloc().initWithTitle_("听写")
+        self.item.button().setToolTip_("一拍 · 语音输入法  ·  ⌥⌘")
+        self.menu = A.NSMenu.alloc().initWithTitle_("一拍 · 语音输入法")
         self.menu.setAutoenablesItems_(False)
         self.menu.setDelegate_(self)
         self.item.setMenu_(self.menu)
@@ -122,7 +127,7 @@ class MenuBar(NSObject):
             return v
 
         banner = Banner.alloc().initWithFrame_(((0,0),(292,78)))
-        text("听写",41,17,.5)
+        text("一拍 · 语音输入法",41,17,.5)
         self.detail = text("",13,12,.05)
         icon = A.NSImageView.alloc().initWithFrame_(((228,27),(35,31)))
         icon.setImage_(symbol("waveform"))
@@ -148,6 +153,11 @@ class MenuBar(NSObject):
         add("查看优化报告","chart.bar",o.report,parent=submenu)
         self.practice = add("停一拍 · 表达练习…", "headphones", open_practice, parent=submenu)
         self.practice.setToolTip_("打开本地合成示范。练习页不会自动读取你的日志，也不会打开麦克风。")
+        add("输入法对测 · 30 题…", "waveform.and.magnifyingglass",
+            lambda _:open_local_page(PRACTICE_PAGE.with_name("compare.html")), parent=submenu)
+        review = REPORTS / "个人评测" / "盲听标注.html"
+        if review.is_file() and not review.is_symlink():
+            add("个人盲听标注…", "headphones", lambda _:open_local_page(review), parent=submenu)
         self.replay = add("重新回放评测","play.circle",o.run_replay,parent=submenu)
         submenu.addItem_(A.NSMenuItem.separatorItem())
         self.auto_feedback = add("自动记录听写内的修改",action=lambda _:self.switch(NO_FEEDBACK),parent=submenu)
@@ -166,7 +176,10 @@ class MenuBar(NSObject):
             for j, value in enumerate(o.options[index]):
                 items.append(add(o.labels[value],action=lambda sender,i=index,k=j:o.choose(i,k),parent=sub))
             self.models.append((row,label,items))
-        self.use_context = add("排版时参考光标前文（最多 160 字）", action=lambda _:self.switch(NO_CONTEXT))
+        self.use_context = add("参考光标前后文（各 160 字）", action=lambda _:self.switch(NO_CONTEXT))
+        self.use_context.setToolTip_("排版参考选区两侧。粘贴前再看右侧标点，避免重复。前后文仅供本次本地处理。")
+        self.use_digits = add("数字优先用 0–9", action=lambda _:self.switch(KEEP_NUMERALS))
+        self.use_digits.setToolTip_("转换明确的编号、数值和百分比，保留前导零。取消勾选可保留识别器原来的写法。")
         self.clean_pauses = add("清理口头停顿和重复起头", action=lambda _:self.switch(KEEP_FILLERS))
         self.words = add("编辑热词…","character.book.closed",lambda _:o.terms())
         self.whole = add("整段识别（关闭实时预览）",action=lambda _: self.switch(WHOLE_ONLY))
@@ -199,6 +212,7 @@ class MenuBar(NSObject):
         self.cancel.setHidden_(not (o.stream or o.cancel_target()))
         self.whole.setState_(int(WHOLE_ONLY.exists()))
         self.use_context.setState_(int(not NO_CONTEXT.exists()))
+        self.use_digits.setState_(int(not KEEP_NUMERALS.exists()))
         self.clean_pauses.setState_(int(not KEEP_FILLERS.exists()))
         self.whole.setEnabled_(not o.stream)
         self.warm.setState_(int(KEEP_WARM.exists()))

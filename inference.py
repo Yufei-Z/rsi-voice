@@ -78,7 +78,7 @@ class Engine:
 def serve():
     os.environ.update(offline_environment())
     import mlx.core as mx
-    from layout import messages
+    from layout import messages, REFINER
     from asr_hints import transcribe
     from functools import lru_cache
 
@@ -92,7 +92,13 @@ def serve():
         import mlx_lm
         return mlx_lm.load(local_model(CACHE / name))
 
-    def compute(model, audio=None, text=None, warm=False, hotwords=None, pcm=None, context="", hints=None, bias=True, edit=None):
+    @lru_cache(maxsize=1)
+    def refiner():
+        from benchmarks.refiner import prepare, generator
+        from refinement import FOLDER
+        return generator(FOLDER / "refiner", prepare(FOLDER, fetch=False))
+
+    def compute(model, audio=None, text=None, warm=False, hotwords=None, pcm=None, context="", hints=None, bias=True, edit=None, following=""):
         if warm:
             asr(model).generate(mx.zeros((16000,)), language="Chinese", max_tokens=4)
             return "ready"
@@ -108,6 +114,8 @@ def serve():
             data = np.frombuffer(raw, "<i2").astype(np.float32) / 32768
             limit = min(2048, 96 + len(data) // 900)
             return transcribe(asr(model), data, hotwords, limit, bias=bias)
+        if model == REFINER:
+            return refiner()(text)
         import mlx_lm
         net, tokenizer = formatter(model)
         if edit is not None:
@@ -115,7 +123,7 @@ def serve():
             prompt = tokenizer.apply_chat_template(classifier_messages(edit), tokenize=False,
                             add_generation_prompt=True, enable_thinking=False)
             return mlx_lm.generate(net, tokenizer, prompt=prompt, max_tokens=4, verbose=False).strip()
-        prompt = tokenizer.apply_chat_template(messages(text, context, hints), tokenize=False,
+        prompt = tokenizer.apply_chat_template(messages(text, context, hints, following), tokenize=False,
                          add_generation_prompt=True, enable_thinking=False)
         output = mlx_lm.generate(net, tokenizer, prompt=prompt, max_tokens=512, verbose=False)
         return output.split("</think>")[-1].strip()

@@ -87,6 +87,8 @@ def signature(dataset):
         "layout.py",
         "hesitations.py",
         "spelling.py",
+        "numerals.py",
+        "refinement.py",
         "benchmarks/evaluate.py",
         "benchmarks/fetch.py",
     ]

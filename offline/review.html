@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>一拍 · 私人盲听</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f5ee;color:#17382e;font:16px/1.7 system-ui,sans-serif;margin:0}main{width:min(750px,91%);margin:5vh auto}small,footer{color:#577569;font-size:14px}section{background:white;border:1px solid #d9e1d9;border-radius:20px;padding:clamp(16px,4vw,34px);margin:22px 0}h1,h2,p{margin:0 0 12px}h1{font-size:30px}h2{font-size:20px}button,select,.btn{font:inherit;cursor:pointer;color:inherit;padding:8px 13px;border-radius:10px;border:1px solid #cad8ce;background:#fff;font-size:14px}button:hover,.btn:hover{background:#eaf4ed}button.main{background:#07654c;color:#fff;border-color:#07654c}button:disabled{opacity:.45;cursor:default}textarea{border-radius:12px;background:#fafbf7;border:1px solid #bdd0c5;font:inherit;font-size:18px;line-height:1.7;resize:vertical;display:block;margin:9px 0;padding:14px;min-height:135px;width:100%;color:inherit}audio{width:100%;margin:10px 0 16px}progress{width:100%;accent-color:#07654c;height:10px}.flex,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.flex{justify-content:space-between}#message{color:#93451b;font-size:14px;margin:6px 0;min-height:22px}label{font-size:15px}.btn:focus-within{outline:3px solid #3c8b71}input{width:1px;position:absolute;opacity:0}footer{margin-top:12px;line-height:1.8}a{color:#07654c}
+</style></head>
+<body><main>
+<div class="flex"><strong>一拍　/　私人评测</strong><small>只在本机 · 不联网</small></div>
+<section>
+<h1>如果重说一次，你会怎么写？</h1>
+<p>先听原声，再独立写下你希望输入法交付的文字。保留原意、数字、专名与否定，可去掉停顿和废话。不要照抄历史稿。听不清、有敏感信息或缺少上下文时，直接跳过。</p>
+<div class="flex"><small id="stats"></small><select id="picker" aria-label="选择录音"></select></div>
+<progress id="progress" value="0" max="40"></progress>
+<audio id="audio" controls preload="none" controlslist="nodownload noremoteplayback"></audio>
+<label for="target">理想成稿</label>
+<textarea rows="4" id="target" maxlength="4096" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="请用本机键盘输入，避免将私人录音发给在线输入法。"></textarea>
+<div id="message" role="status"></div>
+<div class="flex"><div class="row"><button id="prev">上一条</button><button id="skip">跳过</button></div><button class="main" id="save">记下并继续 →</button></div>
+</section>
+<div class="flex"><label class="btn">继续上次标注<input type="file" id="load" accept=".json"></label><button id="export" class="main">导出已完成的标注</button></div>
+<footer>每次标注后点击「记下并继续」。关闭前请导出，文件仅含编号和你写的文本，请保存在私人目录。重新打开时可导入继续。原声仍按听写应用的保留周期清理，页面没有复制音频。这里的答案只做评测，不加入热词或训练。</footer>
+</main>
+<script>
+'use strict';
+const spec=__COHORT__;
+const $=x=>document.getElementById(x), clips=spec.clips, answers=new Map();
+let i=0,dirty=false;
+function refresh(){
+  const done=[...answers.values()].filter(x=>x!==null).length;
+  $('stats').textContent='共 '+clips.length+' 条 · 已标注 '+done+' · 跳过 '+(answers.size-done);
+  $('progress').max=clips.length;$('progress').value=answers.size;
+  $('picker').replaceChildren(...clips.map(c=>new Option(c.id+'　'+c.seconds.toFixed(1)+' 秒'+(!answers.has(c.id)?'':answers.get(c.id)===null?'　跳过':'　✓'),c.id)));
+  $('picker').selectedIndex=i;$('export').disabled=answers.size===0;
+}
+function move(n){
+  i=n;const c=clips[i];$('audio').pause();$('audio').src='../../'+c.audio;
+  $('target').value=answers.get(c.id)||'';$('message').textContent='';
+  $('prev').disabled=i===0;refresh();
+}
+function clean(){return $('target').value.trim()===(answers.get(clips[i].id)||'')||confirm('这条文字还没记下，放弃未保存的输入吗？')}
+function commit(value){
+  dirty=true;answers.set(clips[i].id,value);
+  for(let j=1;j<clips.length;j++){const n=(i+j)%clips.length;if(!answers.has(clips[n].id)){move(n);return}}
+  refresh();$('audio').pause();$('target').value=value||'';$('message').textContent='这批已完成。请导出标注。';
+}
+$('save').onclick=()=>{const text=$('target').value.trim();if(!text){$('message').textContent='请写下成稿，或选择跳过。';return}commit(text)};
+$('skip').onclick=()=>{if(clean()&&(!answers.get(clips[i].id)||confirm('将已标注的这一条改成跳过吗？')))commit(null)};
+$('prev').onclick=()=>{if(i&&clean())move(i-1)};
+$('picker').onchange=()=>{if(clean())move($('picker').selectedIndex);else refresh()};
+$('audio').onerror=()=>{$('message').textContent='未找到录音或浏览器无法播放。保留期到期后可跳过该条。'};
+$('export').onclick=()=>{
+  if($('target').value.trim()!==(answers.get(clips[i].id)||'')){$('message').textContent='先把这条记下，再导出。';return}
+  const body={cohort:spec.cohort,answers:[...answers].map(([id,text])=>({id,text}))};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(body)],{type:'application/json'}));
+  const a=document.createElement('a');a.download='一拍-私人标注-'+spec.cohort.slice(0,8)+'.json';a.href=url;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);dirty=false;
+};
+$('load').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;e.target.value='';
+ try{
+  if(file.size>2000000)throw Error();
+  const info=JSON.parse(await file.text()), restored=new Map();
+  if(info.cohort!==spec.cohort||!Array.isArray(info.answers))throw Error();
+  for(const {id,text} of info.answers){
+   if(restored.has(id)||!clips.some(c=>c.id===id)||(text!==null&&(typeof text!=='string'||!text.trim()||text.length>4096)))throw Error();
+   restored.set(id,text)
+  }
+  if(!clean()||(answers.size&&!confirm('用文件中的标注替换当前进度吗？')))return;
+  answers.clear();for(const [k,v] of restored)answers.set(k,v);dirty=false;
+  move(Math.max(0,clips.findIndex(c=>!answers.has(c.id))));
+ }catch{$('message').textContent='文件无效，或来自另一批抽样。现有进度没有变化。'}
+};
+window.onbeforeunload=e=>{if(dirty||$('target').value.trim()!==(answers.get(clips[i].id)||'')){e.preventDefault();e.returnValue=''}};
+move(0);
+</script></body></html>

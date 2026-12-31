@@ -12,9 +12,14 @@
 /benchmarks/*
 !/benchmarks/*.py
 !/benchmarks/README.md
+!/benchmarks/tasks.json
+!/benchmarks/compare.html
 !/benchmarks/results/
 /benchmarks/results/*
 !/benchmarks/results/aasr.json
+!/benchmarks/results/agent.json
+!/benchmarks/results/number-check.json
+!/benchmarks/results/cleanup-check.json
 !/benchmarks/results/fleurs.json
 !/practice/
 /practice/*
@@ -26,6 +31,7 @@
 !/docs/
 /docs/*
 !/docs/index.html
+!/docs/compare.html
 !/docs/preview.png
 !/docs/benchmark.svg
 __pycache__/
@@ -43,5 +49,9 @@ __pycache__/
 !/offline/speech_data.py
 !/offline/recheck.py
 !/offline/replay.py
+!/offline/personal.py
+!/offline/challenge.py
+!/offline/review.html
+!/offline/test_personal.py
 !/offline/check_refiner.py
 !/offline/test_check_refiner.py

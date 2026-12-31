@@ -19,13 +19,13 @@ from Foundation import NSObject
 import numpy as np
 from opencc import OpenCC
 from menu import MenuBar, WHOLE_ONLY, KEEP_WARM, RETENTION, STATE, NO_CONTEXT, KEEP_FILLERS, maintain_audio
-from menu import NO_FEEDBACK, NO_LEARNING
+from menu import NO_FEEDBACK, NO_LEARNING, KEEP_NUMERALS
 from feedback import journal_text, pending_files, read_pending, pending_path, prune_pending
 from feedback_report import PAGE, review_queue
 from feedback_runner import Evaluator
 from edit_watch import EditWatch
 from learning import active_terms, apply_preferences, audit_reason, early_speech, risk_alert
-from editor_context import snapshot
+from editor_context import snapshot, Surroundings
 from microphone import Microphone
 
 from delivery import Paste, Target, copy_text, attr, WECHAT_PASTE, recovery_anchor, recover_target
@@ -37,13 +37,13 @@ from edit_intent import today_edits
 from hotkey import ModifierChord, InsertLastHotkey, EscapeHotkey
 from inference import Engine, QASR, WHISPER, local_model, offline_environment
 from journal import DIRECTORY, append_record, recent_audio, recent_results, save_audio
-from layout import AUTO, MODELS, OFF, QWEN, basic, format_text, sentences
+from layout import AUTO, MODELS, OFF, QWEN, REFINER, format_text
 
 REOPEN = STATE / "show-window"
 ASR = [QASR, WHISPER]
 LABELS = {QASR: "Qwen3-ASR · 1.7B", WHISPER: "Whisper Turbo · Q4",
           AUTO: "智能断句 · 按需用 3.5", QWEN: "Qwen3.5 · 2B",
-          OFF: "仅基础排版"}
+          OFF: "仅基础排版", REFINER: "改口精简 · 实验"}
 converter = OpenCC("t2s")
 
 
@@ -61,6 +61,42 @@ class Job:
     mic_ready_ms: int | None = None
     warning: str = ""
     audit: bool = False
+    stopped_at: float | None = None
+    queued_at: float | None = None
+    first_preview_ms: int | None = None
+    record: dict = field(default_factory=dict, repr=False)
+    refinement: str | None = None
+
+    def save_result(self, text, paste=None, outcome=None):
+        """Write once, after insertion, so the journal is also the edit baseline."""
+        if not self.record:
+            return True
+        info, self.record = self.record, {}
+        if self.retry:
+            state = "retry"
+        elif paste and paste.exact:
+            state = "exact"
+        elif outcome == "已输入":
+            state = "observed"
+        elif paste and paste.sent is not None:
+            state = "unverified"
+        else:
+            state = "not_sent"
+        elapsed = round(1000*(time.monotonic()-self.stopped_at)) if self.stopped_at else None
+        if paste and paste.original != text and paste.original.startswith(text):
+            # Retain only a generated suffix, never the editor's next character.
+            suffix = paste.original[len(text):]
+            if 0 < len(suffix) <= 8 and not suffix.strip("，、。；：！？.,:;!? "):
+                info["standalone_end"] = suffix
+        try:
+            append_record(self.started, info.pop("duration"), info.pop("transcript"), text,
+                          **info, delivery=state, stop_to_result_ms=elapsed,
+                          first_preview_ms=self.first_preview_ms,
+                          boundary_trimmed=bool(paste and paste.original != text))
+            return True
+        except OSError:
+            logging.exception("Writing journal")
+            return False
 
 
 def live_vocabulary():
@@ -159,21 +195,25 @@ def worker(jobs, events, idle_seconds=300):
                 continue
             events.put(("stage", (job, "排版中")))
             source_text = transcript
+            context = Surroundings()
+            numbers = not KEEP_NUMERALS.exists()
             try:
                 source_text = apply_aliases(transcript, terms)
-                context = ""
                 if job.context and job.context.done() and not NO_CONTEXT.exists():
                     context = job.context.result()
                 if job.context:
                     logging.info("Editor context available=%s", bool(context))
-                text = format_text(source_text, job.formatter, engine, context=context,
-                                   cleanup=not KEEP_FILLERS.exists())
+                metrics = {}
+                text = format_text(source_text, job.formatter, engine, context=context.before,
+                                   following=context.after, numbers=numbers, cleanup=not KEEP_FILLERS.exists(), audit=metrics)
+                job.refinement = metrics.get("refinement")
             except Exception as exc:
                 logging.warning("Formatting failure: %s", type(exc).__name__)
                 fallback.append("已用基础排版")
-                text = sentences(basic(source_text))
+                text = format_text(source_text, OFF, engine, numbers=numbers)
             finally:
-                context = ""
+                context = None
+                job.context = None
             if job.cancelled:
                 continue
             if job.formatter != OFF and not NO_LEARNING.exists():
@@ -181,17 +221,18 @@ def worker(jobs, events, idle_seconds=300):
             finished = time.monotonic()
             job.warning = risk_alert(text, near_start)
             job.audit = bool(audit_reason(transcript,text,near_start))
-            try:
-                append_record(job.started, duration, transcript, text, audio=str(job.path.relative_to(DIRECTORY)),
+            job.record = dict(duration=duration, transcript=transcript, audio=str(job.path.relative_to(DIRECTORY)),
                               asr=job.asr, formatter=job.formatter, retry=job.retry, fallback=fallback,
                               final_decode_hints=engine.last_asr_hints,
                               early_speech=near_start, mic_ready_ms=job.mic_ready_ms,
                               direction_check=bool(job.warning),
                               vocabulary_size=len(terms), reused_segments=job.live.segments if partial else 0,
+                              numbers=numbers, queue_ms=round((started-job.queued_at)*1000) if job.queued_at else None,
                               asr_seconds=round(recognized-started, 2), format_seconds=round(finished-recognized, 2))
-            except OSError:
-                logging.exception("Writing journal")
-                fallback.append("日志未写入")
+            if job.refinement:
+                job.record["refinement"] = job.refinement
+                if job.refinement == "unavailable":
+                    fallback.append("改口模型不可用，已保留原稿")
             job.live = None  # release audio buffers before the worker idles
             events.put(("result", (job, text, " · ".join(fallback))))
         except Exception as error:
@@ -233,6 +274,7 @@ class Controls(NSObject):
 class Voice:
     options = [ASR, MODELS]
     labels = LABELS
+    first_preview_ms = None
     def __init__(self):
         self.bar = MenuBar.alloc().init()
         self.bar.owner = self
@@ -267,6 +309,7 @@ class Voice:
         self.results = recent_results(self.saved)
         self.last_path = next((p for p in self.saved if p in self.results),None)
         self.last = self.results.get(self.last_path,"")
+        self.repeat_text = self.last
         self.recording_target = None
         self.live = None
         self.anchor = None
@@ -343,7 +386,7 @@ class Voice:
         style = A.NSWindowStyleMaskTitled | A.NSWindowStyleMaskMiniaturizable | A.NSWindowStyleMaskClosable
         self.window = A.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
             ((0, 0), (476, 432)), style, A.NSBackingStoreBuffered, False)
-        self.window.setTitle_("本地听写")
+        self.window.setTitle_("一拍 · 语音输入法")
         self.window.setAppearance_(A.NSAppearance.appearanceNamed_(A.NSAppearanceNameDarkAqua))
         self.window.setBackgroundColor_(A.NSColor.colorWithSRGBRed_green_blue_alpha_(.095, .105, .135, 1))
         self.window.setTitlebarAppearsTransparent_(True)
@@ -355,7 +398,7 @@ class Voice:
         self.controls = Controls.alloc().init()
         self.controls.owner = self
         self.accent = A.NSColor.colorWithSRGBRed_green_blue_alpha_(.36, .86, .76, 1)
-        heading = self.label_at("听写", 22, 384, 110, 32)
+        heading = self.label_at("一拍", 22, 384, 90, 32)
         heading.setFont_(A.NSFont.boldSystemFontOfSize_(23))
         self.meter = self.label_at("⌥  ⌘", 104, 385, 184, 25)
         self.meter.setTextColor_(self.accent)
@@ -580,7 +623,8 @@ class Voice:
     def insert_last(self, _=None):
         if self.manual or self.pending or self.stream or not self.last:
             return
-        self.manual = Paste(Target.capture(allow_web_context=True), self.last)
+        self.manual = Paste(Target.capture(allow_web_context=True), self.repeat_text or self.last,
+                            smart_end=not NO_CONTEXT.exists())
         self.manual_path = self.last_path
 
     def track_insertion(self, path, paste):
@@ -589,7 +633,8 @@ class Voice:
             return
         self.last_delivery = (path,paste.text)
         try:
-            self.insertion = Insertion.capture(path,paste.target,paste.text,paste.before,paste.after)
+            self.insertion = Insertion.capture(path,paste.target,paste.text,paste.before,paste.after,
+                                               bounds=paste.bounds)
             if not NO_FEEDBACK.exists():
                 self.watch.start(self.insertion,paste.before,paste.after)
         except Exception as exc:
@@ -621,6 +666,7 @@ class Voice:
             self.stage = "识别中"
         self.active_jobs.append(job)
         self.pending += 1
+        job.queued_at = time.monotonic()
         self.jobs.put(job)
         self.status()
 
@@ -740,6 +786,7 @@ class Voice:
                 self.sync_escape()
                 self.started_clock = time.monotonic()
                 self.first_preview = False
+                self.first_preview_ms = None
                 if self.live.model == QASR:
                     self.jobs.put("warm")
                 self.recording_target = (self.history_origin if self.started_in_history
@@ -751,6 +798,7 @@ class Voice:
                              target.pid if target else None, target.role if target else None,
                              AX.AXIsProcessTrusted(), self.anchor)
             else:
+                stopped_at = time.monotonic()
                 ready = self.stream.first_input
                 mic_ready_ms = round((ready-self.stream.started)*1000) if ready else None
                 self.stream.close()
@@ -792,9 +840,10 @@ class Voice:
                     if RETENTION.exists():
                         self.next_cleanup = 0
                     job = Job(path, self.started, self.recording_target, *self.record_choices,
-                              live=self.live, mic_ready_ms=mic_ready_ms)
+                              live=self.live, mic_ready_ms=mic_ready_ms, stopped_at=stopped_at,
+                              first_preview_ms=self.first_preview_ms)
                     if job.formatter != OFF and not NO_CONTEXT.exists():
-                        job.context = snapshot(job.target)
+                        job.context = snapshot(job.target, both=True)
                     self.submit(job)
                 self.live = None
         except Exception as exc:
@@ -815,6 +864,7 @@ class Voice:
                     self.live.accept(part, raw)
                     self.live.error = raw is None
                     if raw and not self.first_preview:
+                        self.first_preview_ms = round((time.monotonic()-self.started_clock)*1000)
                         logging.info("First preview %.2fs", time.monotonic()-self.started_clock)
                         self.first_preview = True
                 continue
@@ -831,10 +881,11 @@ class Voice:
                 job, text, fallback = value
                 self.results[job.path] = text
                 self.update_preview()
-                if job.audit and not job.retry:
-                    self.evaluator.request(1)
                 if job.retry:
+                    if not job.save_result(text):
+                        fallback += " 日志未写入"
                     self.last = text
+                    self.repeat_text = text
                     self.last_path = job.path
                     self.complete(job)
                     self.notice = "重试完成 " + fallback
@@ -845,7 +896,7 @@ class Voice:
             job, text, fallback = self.deliveries[0]
             if self.paste is None:
                 self.stage = "正在输入"
-                self.paste = Paste(job.target, text)
+                self.paste = Paste(job.target, text, smart_end=not NO_CONTEXT.exists())
             try:
                 result = self.paste.poll()
                 if self.paste.sent is not None:
@@ -855,7 +906,15 @@ class Voice:
                 result = "自动输入失败"
             if result:
                 self.deliveries.popleft()
-                self.last = text
+                self.repeat_text = text
+                self.last = self.paste.text if self.paste.sent is not None else text
+                if not job.save_result(self.last, self.paste, result):
+                    fallback += " 日志未写入"
+                if self.last != text:
+                    self.results[job.path] = self.last
+                    self.update_preview()
+                if job.audit:
+                    self.evaluator.request(1)
                 self.last_path = job.path
                 self.track_insertion(job.path,self.paste)
                 self.paste = None

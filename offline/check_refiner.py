@@ -9,14 +9,14 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 from edit_intent import LABELS, identity
-from feedback import MAX_CHARS, SENSITIVE, pending_files, read_pending
+from feedback import MAX_CHARS, SENSITIVE, draft_variants, pending_files, read_pending
 from feedback_report import DATA
 from journal import DIRECTORY
 from learning import risks
 from revisions import references
 
 
-def candidates():
+def candidates(*, with_keys=False):
     """Match a patch to the specific saved output, refusing ambiguous retries."""
     try:
         labels = json.loads(DATA.read_text(encoding="utf8")).get("edit_labels", {})
@@ -40,14 +40,16 @@ def candidates():
         for line in f.read_text(encoding="utf8").splitlines():
             try:
                 row = json.loads(line)
-                key = (row["audio"], row["text"])
-                if key in wanted and isinstance(row.get("transcript"), str):
-                    variants[key].add(row["transcript"])
-            except (ValueError, TypeError, KeyError):
+                for draft in draft_variants(row):
+                    key = (row["audio"], draft)
+                    if key in wanted and isinstance(row.get("transcript"), str):
+                        variants[key].add(row["transcript"])
+            except (ValueError, TypeError, KeyError, AttributeError):
                 continue
         for key, (target, tags) in wanted.items():
             if len(variants[key]) == 1:
-                yield next(iter(variants[key])), key[1], target, tags
+                row = (next(iter(variants[key])), key[1], target, tags)
+                yield (key[0], *row) if with_keys else row
 
 
 def locate(candidate, old, new, opcode, width=4):

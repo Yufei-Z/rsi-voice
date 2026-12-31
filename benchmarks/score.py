@@ -16,6 +16,7 @@ from opencc import OpenCC
 
 from benchmarks.evaluate import SEED, results, signature
 from benchmarks.fetch import AASR, CACHE, FLEURS, aasr_records, fleurs_records
+from benchmarks.metric import distance
 from download_models import MODELS
 
 T2S = OpenCC("t2s")
@@ -28,21 +29,6 @@ def normalize(text: str, punctuation=False) -> str:
     if punctuation:
         return "".join(text.split())
     return "".join(x for x in text if unicodedata.category(x)[0] in "LNM")
-
-
-def distance(left, right):
-    """Levenshtein distance, including an empty or missing hypothesis."""
-    if len(left) < len(right):
-        left, right = right, left
-    previous = list(range(len(right) + 1))
-    for i, x in enumerate(left, 1):
-        current = [i]
-        for j, y in enumerate(right, 1):
-            current.append(
-                min(current[-1] + 1, previous[j] + 1, previous[j - 1] + (x != y))
-            )
-        previous = current
-    return previous[-1]
 
 
 def pct(n, d):
