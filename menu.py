@@ -10,6 +10,7 @@ from Foundation import NSFileManager, NSObject, NSURL
 
 from journal import AUDIO, cleanup_candidates, recordings
 from feedback import pending_files, REPORTS
+from refinement import installed
 
 PRACTICE_PAGE = Path(__file__).resolve().parent / "docs" / "index.html"
 STATE = Path.home() / "Library/Application Support/LocalDictation"
@@ -69,6 +70,8 @@ class MenuBar(NSObject):
         self.owner.maintain()
 
     def applicationWillTerminate_(self, notification):
+        if getattr(self, "draft", None) is not None:
+            self.draft.window.close()
         self.owner.watch.stop()
         self.owner.evaluator.interrupt()
         if self.owner.standby:
@@ -140,6 +143,10 @@ class MenuBar(NSObject):
         shortcut = "     ⌃⌥⌘V" if o.repeat_key and o.repeat_key.registered else ""
         self.insert = add("插入上次听写"+shortcut, "text.cursor", o.insert_last)
         add("复制上次结果","doc.on.doc",o.copy)
+        self.draft = self.preview_action = None
+        if installed():
+            self.preview_action = add("预览上次听写的整理稿…", "text.magnifyingglass", self.preview_draft)
+            self.preview_action.setToolTip_("仅整理上次听写的文字。先对照改动，点复制后才会写入剪贴板。")
         self.correction = add("记录刚才的修改…","pencil.line",lambda _:o.revise(True))
         self.feedback = add("反馈与优化","chart.bar.xaxis")
         submenu = A.NSMenu.alloc().initWithTitle_("反馈与优化")
@@ -198,6 +205,13 @@ class MenuBar(NSObject):
         self.sync()
 
     @objc.python_method
+    def preview_draft(self, sender):
+        if self.draft is None:
+            from polish_preview import Preview
+            self.draft = Preview.alloc().init().build(self.owner)
+        self.draft.open()
+
+    @objc.python_method
     def switch(self, path):
         if path.exists():
             path.unlink()
@@ -242,6 +256,8 @@ class MenuBar(NSObject):
         self.words.setEnabled_(not (o.stream or o.pending))
         self.quit.setEnabled_(not (o.stream or o.pending or o.manual))
         self.insert.setEnabled_(bool(o.last) and not (o.stream or o.pending or o.manual))
+        if self.preview_action is not None:
+            self.preview_action.setEnabled_(self.insert.isEnabled())
         for i, (row, name, items) in enumerate(self.models):
             value = o.choices[i]
             row.setTitle_(name+"    "+o.labels[value])

@@ -266,19 +266,12 @@ def trial(app, child, board, item, pcm, live, *, source=Playback):
     return out, state["text"]
 
 
-def run(home, args):
+@contextmanager
+def test_app(home, args):
+    """One application and worker in a fresh interpreter for the entire run."""
     import AppKit as A
 
     import voice
-    from benchmarks.tasks import (
-        VERSION,
-        aggregate,
-        as_pcm,
-        build_assets,
-        cases,
-        load,
-        suite_id,
-    )
     from journal import DIRECTORY
 
     if home not in DIRECTORY.parents or home not in voice.STATE.parents:
@@ -289,37 +282,16 @@ def run(home, args):
     def no_device(*a, **kw):
         raise RuntimeError("Live microphone disabled in test suite")
 
-    from benchmarks.tasks import PIN
-
-    audio = build_assets(args.takes) if args.takes else load()
-    source = Playback
-    transport = "direct-cocoa" if args.offscreen else "isolated-ax"
-    if args.blackhole:
-        if args.fast or args.takes or suite_id(audio) != PIN:
-            raise ValueError(
-                "Loopback requires the verified public suite at normal speed"
-            )
-        from benchmarks.loopback import Loopback
-
-        source = Loopback
-        transport = "blackhole-cocoa" if args.offscreen else "blackhole-ax"
     if args.system.endswith("refiner") or args.system.endswith("full"):
         from benchmarks.refiner import prepare
 
         prepare(args.cache.resolve(), fetch=False)
-    tasks = cases()
-    if args.limit:
-        tasks = tasks[: args.limit]
-    if args.only:
-        tasks = [t for t in tasks if t["id"] in args.only]
-    if not tasks:
-        raise ValueError("No matching tasks")
     A.NSApplication.sharedApplication().setActivationPolicy_(
         A.NSApplicationActivationPolicyProhibited
     )
-    results = []
     open_editor = offscreen_editor if args.offscreen else isolated_editor
     with (
+        ExitStack() as restore,
         open_editor(voice) as (child, board),
         patch.object(voice, "Microphone", no_device),
     ):
@@ -344,8 +316,44 @@ def run(home, args):
                     raise RuntimeError("Full Refiner unavailable")
                 return engine.request(model=REFINER, text=text)
 
-            voice.format_text = unconstrained
+            restore.enter_context(patch.object(voice, "format_text", unconstrained))
         app.jobs.join()
+        yield app, child, board
+
+
+def run(home, args):
+    from benchmarks.tasks import (
+        PIN,
+        VERSION,
+        aggregate,
+        as_pcm,
+        build_assets,
+        cases,
+        load,
+        suite_id,
+    )
+
+    audio = build_assets(args.takes) if args.takes else load()
+    source = Playback
+    transport = "direct-cocoa" if args.offscreen else "isolated-ax"
+    if args.blackhole:
+        if args.fast or args.takes or suite_id(audio) != PIN:
+            raise ValueError(
+                "Loopback requires the verified public suite at normal speed"
+            )
+        from benchmarks.loopback import Loopback
+
+        source = Loopback
+        transport = "blackhole-cocoa" if args.offscreen else "blackhole-ax"
+    tasks = cases()
+    if args.limit:
+        tasks = tasks[: args.limit]
+    if args.only:
+        tasks = [t for t in tasks if t["id"] in args.only]
+    if not tasks:
+        raise ValueError("No matching tasks")
+    results = []
+    with test_app(home, args) as (app, child, board):
         if not args.no_warmup:
             warm = tasks[0]
             trial(app, child, board, warm, as_pcm(audio[warm["id"]]), False)

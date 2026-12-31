@@ -4,9 +4,9 @@
 
 它是 **Self Harness** 系列的第一个项目。你在输入框里亲手改过的几个字，可以帮助你改进听写，也能用来复盘自己的表达。
 
-**[下载「停一拍」离线练习](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.0/pause.html)**　·　[下载 30 题输入法对测](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.0/compare.html)　·　[看评测方法和结果](benchmarks/README.md)　·　[安装听写](#安装听写)
+**[下载「停一拍」离线练习](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.1/pause.html)**　·　[下载 30 题输入法对测](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.1/compare.html)　·　[看评测方法和结果](benchmarks/README.md)　·　[安装听写](#安装听写)
 
-[![停一拍第一课的播放器、七次对听练习和自检计时器](docs/preview.png)](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.0/pause.html)
+[![停一拍第一课的播放器、七次对听练习和自检计时器](docs/preview.png)](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.1/pause.html)
 
 ## 为什么做这个工具
 
@@ -18,7 +18,7 @@
 
 ## 先试一课
 
-下载 [pause.html](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.0/pause.html)，用浏览器打开，无需安装听写。第一课把同一组音频拼成两版。字、音色和时长都相同，只挪了停顿的位置。你更愿意听哪一版？
+下载 [pause.html](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.1/pause.html)，用浏览器打开，无需安装听写。第一课把同一组音频拼成两版。字、音色和时长都相同，只挪了停顿的位置。你更愿意听哪一版？
 
 七次练习包括停顿、提问、连接词、区分观察与推测、先说建议、留出回答时间。页面配有波形、变速、文字对照、重讲计时和自检。只保存勾选，不开麦克风。所有示范都用虚构台词与 [Qwen3-TTS 预设音色](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit) 在本地合成。
 
@@ -26,13 +26,13 @@
 
 ## 用同一段声音测不同的输入法
 
-[下载对测页](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.0/compare.html)，在本地浏览器中打开。选好计分栏与系统输入法，在倒数期间启动听写，听完后停录。页面会比较整个编辑框、保留失败题，并分别显示正文、标点与空格的差异。它不会替你切换系统输入法，也不使用麦克风。第三方输入法可能把声音发到云端，建议只用页面内的合成样本。
+[下载对测页](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.1/compare.html)，在本地浏览器中打开。选好计分栏与系统输入法，在倒数期间启动听写，听完后停录。页面会比较整个编辑框、保留失败题，并分别显示正文、标点与空格的差异。可以导出分数，下次导入后接着测。两款输入法都做过的题可以逐题比较，点题号能回听。页面不会替你切换系统输入法，也不使用麦克风。第三方输入法可能把声音发到云端，建议只用页面内的合成样本。
 
 例如，预置的文本为「🚲 试骑时间是**周二下午**。请自备头盔。」选中加粗部分说「周四上午」，理想结果是「🚲 试骑时间是**周四上午**。请自备头盔。」这里要检查原来的句号、选区和后文是否完整。具体条件和各组结果见 [输入法对测](benchmarks/README.md#输入法对测)。
 
 在 30 道固定合成题的原速隔离回放中，一拍默认配置有 **21 道**连标点都与参考稿匹配，旧版为 9 道。8 个右侧已有标点的位置都保留了原标点，没有叠加。测试使用原生文本框、模拟焦点和私有剪贴板。它能检查数字、排版和插入逻辑，不能预测每个应用的焦点可靠性。
 
-另一个发现是，**改得少也要看改了什么**。把 Qwen 的整段识别稿直接交给 Refiner，修好了 4 道改口题，却改错了两个本来正确的数字。因此全量改写仅用于离线实验。想对比不同配置，可查看 [七组实测与复现命令](benchmarks/README.md#输入法对测)。
+另一个发现是，**改得少也要看改了什么**。把 Qwen 的整段识别稿直接交给 Refiner，修好了 4 道改口题，却改错了两个本来正确的数字。一拍提供[手动整理预览](#核对整理稿)，不会把这类自由改写自动粘贴进输入框。[七组实测与复现命令](benchmarks/README.md#输入法对测)
 
 ## 安装听写
 
@@ -68,6 +68,7 @@ open "$HOME/Applications/一拍语音输入法.app"
 | 开始或结束听写 | 同时按下 ⌥⌘ 再松开。按住组合键期间触发其他快捷键会取消这次触发 |
 | 放弃本次听写 | 按 Esc |
 | 再插入一次 | 选好输入位置，按 ⌃⌥⌘V，或点「插入上次听写」 |
+| 对照一份更简洁的表达 | 安装可选模型后点「预览上次听写的整理稿…」 |
 | 重听、换模型重试 | 进入「录音与历史」。重试会更新结果，不会重复输入 |
 | 用固定题测不同输入法 | 「反馈与优化 → 输入法对测 · 30 题」 |
 | 看本机的对比结果和盲听题 | 「反馈与优化 → 查看输入法对比」或「个人盲听标注」，对应本地页面存在时显示 |
@@ -77,6 +78,21 @@ open "$HOME/Applications/一拍语音输入法.app"
 | 关闭常驻程序 | 菜单底部「退出听写」 |
 
 录音时在鼠标附近预览。文字最终写到有插入光标的编辑区，移一下鼠标不会改变目的地。切换窗口、编辑器无法读回内容、权限不足或遇到受保护的剪贴板时，自动输入可能无法确认。先看一眼目标框再补插，可以避免重复。预览使用分段识别和重叠校对，停止后才尝试正式上屏。
+
+### 核对整理稿
+
+如果经常说到一半改口，可以再装 [AgenticASR Refiner](https://huggingface.co/Andrew0425/AgenticASR-Refiner) 的 MLX 4-bit 版本。需要约 654 MiB 磁盘。运行以下命令后退出并重新打开听写。
+
+```bash
+uv pip install --python .venv/bin/python -r requirements-benchmarks.txt
+.venv/bin/python -m benchmarks.refiner --fetch
+```
+
+点菜单里的「预览上次听写的整理稿…」。左边是上次听写结果，右边是本地模型建议的写法。橙色标出删改，青色标出新增。发现数字、时间、否定或开关方向变化时，窗口会提醒核对。它也可能漏掉意思上的变化。例如，只说了“明天下午”时，模型有时会自行补出具体钟点。
+
+预览只使用已经排好版的上次结果，不读当前输入框。长段按边界拆开处理。模型按需启动，完成后释放，等待时间包含冷启动。只有点「复制整理稿」才会写入剪贴板。原输入框、历史和补插内容保持不变。离线对照实验里的「全量改写」直接处理原始识别稿，输入和计时与这个预览不同。
+
+另有一个独立的「文字排版 → 改口精简 · 实验」选项。它只尝试删掉明确作废的短语，模型必须同意同一处删除，默认关闭。
 
 ### 数字和光标
 
@@ -103,6 +119,7 @@ open "$HOME/Applications/一拍语音输入法.app"
 | `~/Documents/听写日志/修订/` 和 `优化/` | 个人词表、确认过的修改、回放结果与本地报告。删除录音不会连带清理文字和已确认记录 |
 | `~/Library/Application Support/LocalDictation/` | 偏好开关和运行状态 |
 | `~/.cache/dictation-eval/` 和 `~/.cache/mlx-models/` | 本地模型，权重不包含在本仓库中 |
+| `~/.cache/self-harness/benchmarks/` | 可选的整理模型与提示词。如另行运行公开评测，这里也会有语料和预测缓存 |
 
 **本地处理的边界。** 日志是本地明文，文稿目录可能受 iCloud、备份软件或其他同步工具管理。应用不把输入框的前后文写入听写日志。辅助功能读回的编辑器文本仅用于本次上下文、定位和局部修改比对。自动粘贴会短暂使用系统剪贴板，并尝试在没有新复制操作时恢复原内容。剪贴板历史工具、目标应用和你最终发送内容的平台都有各自的数据处理方式。自动过滤无法覆盖所有敏感内容，口述隐私信息前请考虑这些因素。
 
@@ -112,7 +129,7 @@ open "$HOME/Applications/一拍语音输入法.app"
 
 **听清原话。** 在 [FLEURS](https://huggingface.co/datasets/google/fleurs) 普通话测试集的 945 段朗读中，Qwen3-ASR 的字错率为 **7.59%**，单段识别耗时中位数为 **530 毫秒**。Whisper Turbo 分别为 8.77% 和 761 毫秒。Qwen 更常给句末加标点，Whisper 更常保留参考稿中的阿拉伯数字写法。
 
-**整理成稿。** 在 [AASR-Bench](https://huggingface.co/datasets/Andrew0425/AASR-Bench) 的 510 段中文口述中，Qwen3-ASR 加智能断句与参考成稿的字符编辑率为 **38.62%**，把同一份识别稿交给 AgenticASR Refiner 后为 **10.34%**，专用整理步骤耗时中位数 **280 毫秒**。在 76 条口述脚本与成稿相同的样本中，专用整理仍让 17 条的编辑距离增加。全量改写仅用于离线评测。日常默认保留智能断句，另有可选的「改口精简」实验。
+**整理成稿。** 在 [AASR-Bench](https://huggingface.co/datasets/Andrew0425/AASR-Bench) 的 510 段中文口述中，Qwen3-ASR 加智能断句与参考成稿的字符编辑率为 **38.62%**，把同一份识别稿交给 AgenticASR Refiner 后为 **10.34%**，模型已加载时专用整理步骤耗时中位数 **280 毫秒**。在 76 条口述脚本与成稿相同的样本中，专用整理仍让 17 条的编辑距离增加。日常默认保留智能断句。
 
 [![六种听写方案的成稿编辑率和推理耗时对比。Qwen 加 Refiner 最接近参考成稿，Qwen 仅识别的中位耗时最低。](docs/benchmark.svg)](benchmarks/README.md)
 

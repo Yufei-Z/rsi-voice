@@ -76,6 +76,18 @@ th{color:var(--muted);font-size:13px}
 th:first-child,td:first-child{text-align:left;padding-left:0}
 td:not(:first-child){font:14px var(--mono)}
 tr.now{color:var(--green);background:#edf3e8}
+.restore{display:flex;gap:7px;flex-wrap:wrap}
+#loadNote{color:var(--green);font-size:13px}
+#paired{border:1px solid var(--line);border-radius:17px;margin-top:16px;padding:18px;background:#fffffc}
+#paired .controls{gap:8px;flex-wrap:wrap}
+#paired select{min-width:108px}
+#paired p{margin:9px 0 0}
+#split{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:12px}
+#split article{background:#f1f5ed;padding:12px 13px;border-radius:12px;font-size:13px}
+#split article:nth-child(4){background:#fbefe3}
+#split strong{display:block;font:25px var(--mono);padding:5px 0}
+#split button{font:12px var(--mono);padding:4px 6px;color:var(--green);margin:3px 4px 0 0;min-height:28px;border-radius:7px}
+@media(max-width:700px){#split{grid-template-columns:repeat(2,minmax(0,1fr))}#paired{padding:14px}}
 details{font-size:14px;margin-top:19px;color:var(--muted)}
 summary{cursor:pointer;font-weight:600;color:var(--ink)}
 ol{margin:9px 0;padding-left:22px}
@@ -101,14 +113,23 @@ footer{padding-top:22px;font-size:12px}
 </div>
 <div id="result" hidden aria-live="polite"><div id="verdict"></div><p id="reference"></p><p class="muted" id="spoken"></p></div>
 </section>
-<section class="summary"><div class="spread"><h2>本轮对照</h2><button id="export">导出分数 ↓</button></div>
+<section class="summary"><div class="spread"><h2>本轮对照</h2><div class="restore">
+<input type="file" accept=".json,application/json" id="scoresFile" hidden>
+<button id="resume">导入分数</button><button id="export">导出分数 ↓</button></div></div>
+<p id="loadNote" role="status"></p>
 <div class="scroll"><table><thead><tr><th>输入法</th><th>已测</th><th>正确落位</th><th>正文一致</th><th>含标点一致</th><th>逐字一致</th><th>重复标点</th></tr></thead><tbody id="scores"></tbody></table></div>
-<p class="muted sub" id="note"></p></section>
+<p class="muted sub" id="note"></p>
+<div id="paired" hidden><div class="spread"><h2>逐题比较</h2>
+<div class="controls"><select id="pairA" aria-label="第一款输入法"></select><span class="muted">与</span>
+<select id="pairB" aria-label="第二款输入法"></select>
+<select id="criterion" aria-label="一致标准"><option value="surface">含标点一致</option><option value="content">正文一致</option><option value="exact">逐字一致</option></select></div></div>
+<p class="sub muted" id="scope"></p><div id="split"></div><p class="sub" id="failures"></p></div></section>
 <details><summary>怎样公平对比？</summary><ol>
 <li>名称只用来分组计分。请自行切换系统输入法，保持版本、标点偏好、音量和音频路线一致。用扬声器回录时，回声消除可能影响结果。建议用虚拟音频设备，并在测试后恢复原设置。</li>
 <li>播放前会还原题目的原文、光标与选区。倒数时启动听写，结束时停止，不要再点一次输入框。不要修改上屏文字。失败也要计入。同一个输入法每题仅保留最后一次核对结果。</li>
 <li>正确落位要求出现新文字、原来两侧完整保留，替换题还要移除旧选区。正文一致忽略标点和空白，保留字母大小写；含标点一致只忽略空白和兼容字符差异。逐字一致还会检查空格。答案固定，通顺的替代表达也可能失分。</li>
 <li>手动试用无法准确测量停录到上屏的延迟。建议每款都完成相同 30 题，再比较分数。两种合成音色只覆盖一小部分普通话口述。</li>
+<li>导出的 JSON 只含题组版本、名称、题号和判定，不含输入文字。导入时只补充同一题组中的空缺分数，已有结果不变。逐题比较只使用双方都测过的题，未上屏仍计入。</li>
 </ol></details>
 <footer><span>本页不开麦、不联网、不保存输入文字。第三方输入法可能联网处理语音。</span><span class="mono">YIPAI · 01</span></footer>
 </main>
@@ -131,6 +152,78 @@ function score(t,value){
 }
 function button(text,click){const el=document.createElement('button');el.textContent=text;el.onclick=click;return el}
 function count(idx,key){return [...scores[idx].values()].filter(x=>x[key]).length}
+function paired(){
+  const ids=scores.map((s,j)=>s.size?String(j):null).filter(k=>k!==null);
+  $('paired').hidden=ids.length<2;
+  if(ids.length<2)return;
+  function choose(el,items){
+    const previous=el.value;
+    el.replaceChildren(...items.map(v=>new Option(names[v],v)));
+    el.value=items.includes(previous)?previous:items[0];
+  }
+  choose($('pairA'),ids);
+  const a=$('pairA').value;
+  choose($('pairB'),ids.filter(v=>v!==a));
+  const b=$('pairB').value, metric=$('criterion').value;
+  const both=tasks.filter(t=>scores[a].has(t.id)&&scores[b].has(t.id));
+  const groups=[[],[],[],[]];
+  for(const t of both){
+    const left=scores[a].get(t.id)[metric], right=scores[b].get(t.id)[metric];
+    groups[left?(right?0:1):(right?2:3)].push(t);
+  }
+  $('scope').textContent='共同测过 '+both.length+' / 30 题。'+(both.length?'点题号可回听，不会改动分数。':'请先让两款输入法各测一次同一题。');
+  $('split').replaceChildren(...['都符合参考稿','仅'+names[a]+'符合','仅'+names[b]+'符合','都有差异'].map((title,j)=>{
+    const tile=document.createElement('article'), num=document.createElement('strong');
+    num.textContent=groups[j].length;tile.append(title,num);
+    for(const t of groups[j])tile.append(button(t.id.toUpperCase(),()=>{
+      openTask(tasks.indexOf(t));$('title').scrollIntoView({block:'center'});
+    }));
+    return tile;
+  }));
+  $('failures').textContent=both.length?[a,b].map(v=>{
+    const rows=both.map(t=>scores[v].get(t.id));
+    return names[v]+' 未正确落位 '+rows.filter(r=>!r.landed).length+' 题，落位后有差异 '+rows.filter(r=>r.landed&&!r[metric]).length+' 题';
+  }).join('　·　'):'';
+}
+for(const id of ['pairA','pairB','criterion'])$(id).onchange=paired;
+function restore(data){
+  const valid=ok=>{if(!ok)throw new Error('Invalid score file')};
+  valid(data.suite===suite.version&&data.sha256===suite.sha256&&data.mode==='manual');
+  valid(Array.isArray(data.systems)&&data.systems.length>0&&data.systems.length<=names.length);
+  const staged=names.map(()=>new Map()), seen=new Set();
+  for(const system of data.systems){
+    const n=names.indexOf(system.name);
+    valid(n>=0&&!seen.has(n)&&Array.isArray(system.trials)&&system.trials.length>0&&system.trials.length<=tasks.length);
+    seen.add(n);
+    for(const raw of system.trials){
+      const t=tasks.find(t=>t.id===raw.id);
+      valid(t&&!staged[n].has(t.id));
+      const clean={id:t.id};
+      for(const key of ['intact','landed','content','surface','exact','duplicate_end']){
+        valid(typeof raw[key]==='boolean');clean[key]=raw[key];
+      }
+      valid((!clean.exact||clean.surface)&&(!clean.surface||clean.content)&&(!clean.content||clean.landed)&&(!clean.landed||clean.intact));
+      valid(!clean.duplicate_end||(clean.intact&&t.after&&marks.includes(t.after[0])));
+      staged[n].set(t.id,clean);
+    }
+  }
+  let added=0, kept=0;
+  staged.forEach((rows,j)=>rows.forEach((row,id)=>{
+    if(scores[j].has(id)){kept++;return}
+    scores[j].set(id,row);added++;
+  }));
+  return '已补入 '+added+' 条，保留当前页面中 '+kept+' 条同题分数。';
+}
+$('resume').onclick=()=>$('scoresFile').click();
+$('scoresFile').onchange=async()=>{
+  const file=$('scoresFile').files[0];if(!file)return;
+  try{
+    if(file.size>200000)throw new Error('Oversized file');
+    $('loadNote').textContent=restore(JSON.parse(await file.text()));
+    redraw();$('next').disabled=!records().has(item().id);
+  }catch{$('loadNote').textContent='未导入。请选择这套 30 题对测页导出的 JSON 分数文件。'}
+  $('scoresFile').value='';
+};
 function redraw(){
   $('tabs').replaceChildren(...groups.map(g=>{
     const group=tasks.filter(t=>t.group===g);
@@ -150,6 +243,7 @@ function redraw(){
     }return tr;
   }));
   $('export').disabled=!scores.some(x=>x.size);
+  paired();
   $('note').textContent=(records().size===30?'这一轮已完成。可切换输入法再测一轮。':'所有分数都是题数。请在关闭或刷新前导出，本页只在内存中计分。');
 }
 function draw(p=0){
