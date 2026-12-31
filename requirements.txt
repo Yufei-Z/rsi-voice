@@ -1,0 +1,10 @@
+# The UI, microphone helper and optional Whisper recognizer use Python 3.12.
+mlx==0.32.5
+mlx-whisper==0.4.3
+sounddevice==0.5.6
+pyobjc-framework-Cocoa==13.1
+pyobjc-framework-Quartz==13.1
+pyobjc-framework-ApplicationServices==13.1
+numpy==2.5.5
+opencc-python-reimplemented==0.1.7
+huggingface-hub==2.7.0

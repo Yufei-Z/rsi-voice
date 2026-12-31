@@ -1,0 +1,82 @@
+import fcntl
+import json
+import os
+import wave
+from datetime import datetime
+from pathlib import Path
+
+DIRECTORY = Path.home() / "Documents" / "听写日志"
+AUDIO = DIRECTORY / "录音"
+
+
+def save_audio(started, pcm):
+    folder = AUDIO / started.date().isoformat()
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    target = folder / (started.strftime("%H%M%S-%f") + ".wav")
+    tmp = target.with_suffix(".part")
+    with tmp.open("xb") as file:
+        os.fchmod(file.fileno(), 0o600)
+        with wave.open(file, "wb") as stream:
+            stream.setparams((1, 2, 16000, 0, "NONE", ""))
+            stream.writeframes(pcm)
+    tmp.replace(target)
+    return target
+
+
+def recent_audio():
+    if AUDIO.exists():
+        return sorted(recordings(), reverse=True)[:20]
+    return []
+
+
+def append_record(started, duration, transcript, text, directory=DIRECTORY, **metadata):
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    path = directory / f"{started.date()}.jsonl"
+    entry = {"started_at": started.isoformat(timespec="milliseconds"),
+             "completed_at": datetime.now().astimezone().isoformat(timespec="milliseconds"),
+             "audio_seconds": round(duration, 2), "transcript": transcript, "text": text, **metadata}
+    with open(path, "a", encoding="utf-8", opener=lambda p, f: os.open(p, f, 0o600)) as out:
+        fcntl.flock(out, fcntl.LOCK_EX)
+        out.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def recent_results(paths):
+    results = {}
+    wanted = {str(path.relative_to(DIRECTORY)): path for path in paths}
+    for day in {path.parent.name for path in paths}:
+        journal = DIRECTORY / (day + ".jsonl")
+        if not journal.exists():
+            continue
+        for line in journal.read_text().splitlines():
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if entry.get("audio") in wanted and entry.get("text"):
+                results[wanted[entry["audio"]]] = entry["text"]
+    return results
+
+
+def recordings():
+    import re
+    for path in AUDIO.glob("????-??-??/*.wav"):
+        if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
+            continue
+        if re.fullmatch(r"\d{6}-\d{6}", path.stem):
+            try:
+                datetime.strptime(path.parent.name + path.stem, "%Y-%m-%d%H%M%S-%f")
+            except ValueError:
+                continue
+            yield path
+
+
+def cleanup_candidates(files, now, days=30, byte_limit=1024**3, protected=()):
+    """Time-ordered retention. Work from the recording date, never the last playback."""
+    from datetime import timedelta
+    remaining = byte_limit
+    expired = now.replace(tzinfo=None) - timedelta(days=days)
+    for path in sorted(files, reverse=True):
+        stamp = datetime.strptime(path.parent.name + path.stem, "%Y-%m-%d%H%M%S-%f")
+        remaining -= path.stat().st_size
+        if (stamp < expired or remaining < 0) and path not in protected:
+            yield path
