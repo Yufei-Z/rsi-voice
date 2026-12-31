@@ -42,3 +42,5 @@ __pycache__/
 !/offline/speech_data.py
 !/offline/recheck.py
 !/offline/replay.py
+!/offline/check_refiner.py
+!/offline/test_check_refiner.py

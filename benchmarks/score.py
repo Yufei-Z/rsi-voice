@@ -5,7 +5,9 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import unicodedata
+from collections import Counter
 from functools import lru_cache
 from pathlib import Path
 
@@ -47,6 +49,31 @@ def pct(n, d):
     return round(100 * int(n) / int(d), 4) if d else None
 
 
+def latin_terms(references, hypotheses, *, case_sensitive=True):
+    """Count each Latin token occurrence once within a clip. Do not mix clips."""
+
+    def tokens(text):
+        names = re.findall(
+            r"[A-Za-z][A-Za-z0-9_]*", unicodedata.normalize("NFKC", text)
+        )
+        return Counter(w if case_sensitive else w.casefold() for w in names)
+
+    found = expected = proposed = 0
+    for ref, hyp in zip(references, hypotheses, strict=True):
+        a, b = tokens(ref), tokens(hyp)
+        found += sum((a & b).values())
+        expected += sum(a.values())
+        proposed += sum(b.values())
+    return {
+        "matched": found,
+        "reference": expected,
+        "hypothesis": proposed,
+        "precision_pct": pct(found, proposed),
+        "recall_pct": pct(found, expected),
+        "f1_pct": pct(2 * found, expected + proposed),
+    }
+
+
 def latency(values, audio=None):
     if not values or any(not math.isfinite(v) or v < 0 for v in values):
         raise ValueError("Invalid elapsed time")
@@ -73,6 +100,12 @@ def paired(challenger, baseline, lengths, *, bootstrap=True):
         "better": int((differences < 0).sum()),
         "tied": int((differences == 0).sum()),
         "worse": int((differences > 0).sum()),
+        "exact_lost": sum(
+            a > 0 and b == 0 for a, b in zip(challenger, baseline, strict=True)
+        ),
+        "exact_gained": sum(
+            a == 0 and b > 0 for a, b in zip(challenger, baseline, strict=True)
+        ),
         "delta_pp": pct(differences.sum(), den.sum()),
     }
     if bootstrap:
@@ -153,6 +186,10 @@ def compare(rows, predicted, dataset, systems, *, bootstrap=True):
             "empty": sum(not text.strip() for text in texts),
             "latency": latency(times, seconds),
         }
+        if dataset == "aasr":
+            scripts = [r["clean"] for r in rows]
+            metrics["latin_exact"] = latin_terms(scripts, texts)
+            metrics["latin_folded"] = latin_terms(scripts, texts, case_sensitive=False)
         if dataset == "aasr" and not variant:
             different = sum(
                 distance(x, normalize(y)) for x, y in zip(oral, texts, strict=True)
@@ -231,6 +268,15 @@ def score(dataset, cache, raw_path, with_refiner=False):
         "all": compare(rows, predicted, dataset, systems),
     }
     if dataset == "aasr":
+        # Two cases differ between the named passthrough scene and exact
+        # oral/clean equality in this dataset revision. Keep both cohorts visible.
+        report["unchanged_script"] = compare(
+            [r for r in rows if r["oral"] == r["clean"]],
+            predicted,
+            dataset,
+            systems,
+            bootstrap=False,
+        )
         report["scenes"] = {
             scene: compare(
                 [r for r in rows if r["scene"] == scene],

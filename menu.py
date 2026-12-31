@@ -11,6 +11,7 @@ from Foundation import NSFileManager, NSObject, NSURL
 from journal import AUDIO, cleanup_candidates, recordings
 from feedback import pending_files
 
+PRACTICE_PAGE = Path(__file__).resolve().parent / "docs" / "index.html"
 STATE = Path.home() / "Library/Application Support/LocalDictation"
 RETENTION = STATE / "limit-recordings"
 KEEP_WARM = STATE / "keep-warm"
@@ -19,6 +20,16 @@ NO_CONTEXT = STATE / "no-context"
 KEEP_FILLERS = STATE / "keep-fillers"
 NO_FEEDBACK = STATE / "no-feedback"
 NO_LEARNING = STATE / "no-learning"
+
+
+def open_practice(_sender):
+    """Open the bundled, synthetic workbook without attaching any journal files."""
+    if not PRACTICE_PAGE.is_file() or PRACTICE_PAGE.is_symlink():
+        A.NSBeep()
+        return
+    url = NSURL.fileURLWithPath_(str(PRACTICE_PAGE))
+    if not A.NSWorkspace.sharedWorkspace().openURL_(url):
+        A.NSBeep()
 
 
 def symbol(name):
@@ -135,6 +146,8 @@ class MenuBar(NSObject):
         self.audit = add("抽查易错录音…","ear",o.audit_recording,parent=submenu)
         self.audit.setToolTip_("优先回听相反操作、排版前后关键项不同或缺少断句的片段。")
         add("查看优化报告","chart.bar",o.report,parent=submenu)
+        self.practice = add("停一拍 · 表达练习…", "headphones", open_practice, parent=submenu)
+        self.practice.setToolTip_("打开本地合成示范。练习页不会自动读取你的日志，也不会打开麦克风。")
         self.replay = add("重新回放评测","play.circle",o.run_replay,parent=submenu)
         submenu.addItem_(A.NSMenuItem.separatorItem())
         self.auto_feedback = add("自动记录听写内的修改",action=lambda _:self.switch(NO_FEEDBACK),parent=submenu)
@@ -195,6 +208,7 @@ class MenuBar(NSObject):
         count = len(pending_files())
         self.feedback.setTitle_("反馈与优化" + (f"    自动记录 {count} 条" if count else ""))
         self.today.setEnabled_(not (o.stream or o.pending or o.manual))
+        self.practice.setEnabled_(not (o.stream or o.pending or o.manual) and PRACTICE_PAGE.is_file())
         self.review.setTitle_(f"复核修改…    {count} 条")
         self.review.setEnabled_(bool(count and not (o.stream or o.pending or o.manual)))
         try:

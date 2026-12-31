@@ -1,0 +1,44 @@
+import importlib.util
+import json
+import unittest
+from difflib import SequenceMatcher
+from unittest.mock import Mock
+
+from edit_intent import STYLE
+from offline.check_refiner import locate, review
+
+
+class Followups(unittest.TestCase):
+    def test_punctuation_and_unchanged_side(self):
+        old = "今天坐地铁吗。"
+        new = "今天坐地铁吗？"
+        op = SequenceMatcher(None, old, new, autojunk=False).get_opcodes()[-1]
+        self.assertEqual(locate(old, old, new, op), "匹配原稿")
+        self.assertEqual(locate(new, old, new, op), "匹配修改后")
+        self.assertEqual(locate("坐公交。", old, new, op), "无法定位")
+        self.assertEqual(locate(new + new, old, new, op), "无法定位")
+
+    @unittest.skipUnless(
+        all(importlib.util.find_spec(x) for x in ("requests", "scipy")),
+        "Install benchmark dependencies",
+    )
+    def test_model_only_sees_safe_raw_text(self):
+        raw = "我们走东门"
+        before = "我们走东门。"
+        after = "我们走西门。"
+        gen = Mock(return_value=after)
+        data = [
+            (raw, before, after, [STYLE]),
+            ("me@example.com", before, after, [STYLE]),
+        ]
+        report = review(data, gen, confirmed=False)
+        gen.assert_called_once_with(raw)
+        self.assertEqual(report["合计"]["匹配修改后"], 1)
+        self.assertEqual(report["跳过空白、敏感或过长文本"], 1)
+        self.assertNotIn("我们", json.dumps(report, ensure_ascii=False))
+        self.assertNotIn("更接近确认稿", report["合计"])
+        self.assertEqual(review(data, gen, confirmed=True)["合计"]["更接近确认稿"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

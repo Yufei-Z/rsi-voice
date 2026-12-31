@@ -26,6 +26,16 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(score.distance("", "abc"), 3)
         self.assertEqual(score.distance("上车", "下车"), 1)
 
+    def test_latin_terms_do_not_leak_across_clips(self):
+        target = ["这里用 MySQL 和 API", "先用 Redis"]
+        decoded = ["这里用 mysql、API、API 和 Redis", "先检查"]
+        m = score.latin_terms(target, decoded)
+        self.assertEqual((m["reference"], m["hypothesis"], m["matched"]), (3, 4, 1))
+        self.assertEqual(
+            score.latin_terms(target, decoded, case_sensitive=False)["matched"], 2
+        )
+        self.assertIsNone(score.latin_terms(["今天"], ["明天"])["f1_pct"])
+
     def test_aggregate_and_paired_timing(self):
         rows = [
             {"audio": "a", "clean": "甲乙丙！", "oral": "甲乙丙喔"},
