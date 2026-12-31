@@ -1,6 +1,6 @@
 # 停一拍 · 离线版
 
-可以直接打开 [已生成的 HTML](../docs/index.html)，也可以从 [Releases 下载单文件](https://github.com/Yufei-Z/yipai-voice/releases/download/compare-v1.2/pause.html)。不需要模型、麦克风或服务器。
+可以直接打开 [已生成的 HTML](../docs/index.html)，也可以从 [Releases 下载单文件](https://github.com/Yufei-Z/rsi-voice/releases/download/compare-v1.3/pause.html)。不需要模型、麦克风或服务器。
 
 - `lines.json` 包含 22 句虚构台词与两种预设音色。
 - `tts.py` 使用本机 [Qwen3-TTS CustomVoice](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit) 生成示范，不接受录音参考或声纹。

@@ -14,7 +14,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_APP = Path.home() / "Applications" / "一拍语音输入法.app"
+DEFAULT_APP = Path.home() / "Applications" / "RSI 语音输入法.app"
 BUNDLE = "local.selfharness.dictation"
 
 LAUNCHER = r"""
@@ -70,10 +70,10 @@ def build(app, bundle):
             "CFBundleExecutable": exe.name,
             "CFBundleIdentifier": bundle,
             "CFBundleIconFile": "Wave",
-            "CFBundleName": "一拍",
-            "CFBundleDisplayName": "一拍语音输入法",
+            "CFBundleName": "RSI",
+            "CFBundleDisplayName": "RSI 语音输入法",
             "CFBundleVersion": "1",
-            "CFBundleShortVersionString": "0.2.0",
+            "CFBundleShortVersionString": "0.5.0",
             "CFBundlePackageType": "APPL",
             "NSMicrophoneUsageDescription": "按下录音快捷键后，使用麦克风在这台 Mac 上听写。",
             "NSHighResolutionCapable": True,

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' file:; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>一拍 · 私人盲听</title>
+<title>RSI · 私人盲听</title>
 <style>
 *{box-sizing:border-box}body{background:#f4f5ee;color:#17382e;font:16px/1.7 system-ui,sans-serif;margin:0}main{width:min(750px,91%);margin:5vh auto}small,footer{color:#577569;font-size:14px}section{background:white;border:1px solid #d9e1d9;border-radius:20px;padding:clamp(16px,4vw,34px);margin:22px 0}h1,h2,p{margin:0 0 12px}h1{font-size:30px}h2{font-size:20px}button,select,.btn{font:inherit;cursor:pointer;color:inherit;padding:8px 13px;border-radius:10px;border:1px solid #cad8ce;background:#fff;font-size:14px}button:hover,.btn:hover{background:#eaf4ed}button.main{background:#07654c;color:#fff;border-color:#07654c}button:disabled{opacity:.45;cursor:default}textarea{border-radius:12px;background:#fafbf7;border:1px solid #bdd0c5;font:inherit;font-size:18px;line-height:1.7;resize:vertical;display:block;margin:9px 0;padding:14px;min-height:135px;width:100%;color:inherit}audio{width:100%;margin:10px 0 16px}progress{width:100%;accent-color:#07654c;height:10px}.flex,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.flex{justify-content:space-between}#message{color:#93451b;font-size:14px;margin:6px 0;min-height:22px}label{font-size:15px}.btn:focus-within{outline:3px solid #3c8b71}input{width:1px;position:absolute;opacity:0}footer{margin-top:12px;line-height:1.8}a{color:#07654c}
 </style></head>
 <body><main>
-<div class="flex"><strong>一拍　/　私人评测</strong><small>只在本机 · 不联网</small></div>
+<div class="flex"><strong>RSI　/　私人评测</strong><small>只在本机 · 不联网</small></div>
 <section>
 <h1>如果重说一次，你会怎么写？</h1>
 <p>先听原声，再独立写下你希望输入法交付的文字。保留原意、数字、专名与否定，可去掉停顿和废话。不要照抄历史稿。听不清、有敏感信息或缺少上下文时，直接跳过。</p>
@@ -55,7 +55,7 @@ $('export').onclick=()=>{
   if($('target').value.trim()!==(answers.get(clips[i].id)||'')){$('message').textContent='先把这条记下，再导出。';return}
   const body={cohort:spec.cohort,answers:[...answers].map(([id,text])=>({id,text}))};
   const url=URL.createObjectURL(new Blob([JSON.stringify(body)],{type:'application/json'}));
-  const a=document.createElement('a');a.download='一拍-私人标注-'+spec.cohort.slice(0,8)+'.json';a.href=url;a.click();
+  const a=document.createElement('a');a.download='RSI-私人标注-'+spec.cohort.slice(0,8)+'.json';a.href=url;a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);dirty=false;
 };
 $('load').onchange=async e=>{

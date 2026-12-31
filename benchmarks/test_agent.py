@@ -146,8 +146,12 @@ class Restricted(unittest.TestCase):
         m.request.assert_called_once_with(model=REFINER, text=source)
         self.assertEqual(audit, {"refinement": "accepted"})
         self.assertEqual(format_text(source, REFINER, m, cleanup=False), source)
-        self.assertEqual(format_text(source, AUTO, m), source)
+        self.assertEqual(format_text(source, AUTO, m, repair=False), source)
         self.assertEqual(m.request.call_count, 1)
+        # The default repair step accepts a label only, never generated prose.
+        self.assertEqual(format_text(source, AUTO, m), source)
+        self.assertEqual(m.request.call_count, 2)
+        self.assertIn("repair", m.request.call_args.kwargs)
 
     def test_uncertainty_skips_local_model(self):
         generate = Mock()

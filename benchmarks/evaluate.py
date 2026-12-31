@@ -89,6 +89,7 @@ def signature(dataset):
         "spelling.py",
         "numerals.py",
         "refinement.py",
+        "self_repair.py",
         "benchmarks/evaluate.py",
         "benchmarks/fetch.py",
     ]

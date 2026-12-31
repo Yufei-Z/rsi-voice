@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-__HASH__'; style-src 'unsafe-inline'; media-src data:; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>一拍 · 语音输入法对测</title>
+<title>RSI · 语音输入法对测</title>
 <style>
 :root{--ink:#122f29;--muted:#597069;--line:#d9e1da;--green:#07654c;--paper:#f6f6ee;--light:#e4f4e4;--warn:#a94e29;--mono:ui-monospace,Menlo,monospace;font:16px/1.62 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;color:var(--ink);background:var(--paper)}
 *{box-sizing:border-box}
@@ -98,9 +98,9 @@ footer{padding-top:22px;font-size:12px}
 </style>
 </head>
 <body><main>
-<header><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#123c32"/><path d="M9 19v3m5-9v14m6-19v24m6-17v10m5-7v4" stroke="#aceda9" stroke-width="3" stroke-linecap="round"/></svg> 一拍 <span>语音输入法对测</span></div><small>离线 · 30 条合成语音</small></header>
+<header><div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#123c32"/><path d="M9 19v3m5-9v14m6-19v24m6-17v10m5-7v4" stroke="#aceda9" stroke-width="3" stroke-linecap="round"/></svg> RSI <span>语音输入法对测</span></div><small>离线 · 30 条合成语音</small></header>
 <div class="spread intro"><div><h1>同一句话，写进了什么？</h1><p>选好输入法，点播放。倒数时启动听写，声音结束后停录，再核对输入框。</p></div>
-<label class="selection">本轮记录给<select id="system"><option>一拍</option><option>豆包输入法</option><option>微信输入法</option><option>其他输入法</option></select></label></div>
+<label class="selection">本轮记录给<select id="system"><option>RSI</option><option>豆包输入法</option><option>微信输入法</option><option>其他输入法</option></select></label></div>
 <nav class="tabs" aria-label="测试分组" id="tabs"></nav>
 <section class="card">
 <div class="pad">
@@ -200,7 +200,7 @@ function restore(data){
   valid(Array.isArray(data.systems)&&data.systems.length>0&&data.systems.length<=names.length);
   const staged=names.map(()=>new Map()), seen=new Set();
   for(const system of data.systems){
-    const n=names.indexOf(system.name);
+    const n=names.indexOf(system.name==='一拍'?'RSI':system.name);
     valid(n>=0&&!seen.has(n)&&Array.isArray(system.trials)&&system.trials.length>0&&system.trials.length<=tasks.length);
     seen.add(n);
     for(const raw of system.trials){
@@ -324,7 +324,7 @@ $('system').onchange=()=>openTask(Math.max(0,tasks.findIndex(t=>!records().has(t
 $('export').onclick=()=>{
   const data={suite:suite.version,sha256:suite.sha256,mode:'manual',systems:names.map((name,n)=>({name,trials:[...scores[n].values()]})).filter(x=>x.trials.length)};
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})), a=document.createElement('a');
-  a.href=url;a.download='yipai-scores.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  a.href=url;a.download='rsi-scores.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 openTask(0);
 </script>

@@ -86,10 +86,69 @@ def note_counts(dataset):
     )
 
 
+def compare_edits(items, predict):
+    """Cross-check the same anchored changes. Labels never go to the recognizer."""
+    from edit_intent import LABELS
+    total, pairs, tags = {}, {}, {}
+    clips = changes = 0
+    for audio, original, corrected, labels in items:
+        edits = patch_for(original, corrected)
+        if not edits:
+            continue
+        predictions = predict(ROOT / audio)
+        clips += 1
+        changes += len(edits)
+        for i, edit in enumerate(edits):
+            answers = {name: match_span(text, original, edit) for name, text in predictions.items()}
+            label = labels[i] if (len(labels)==len(edits) and labels[i] in LABELS) else "未分类"
+            for name, answer in answers.items():
+                total.setdefault(name, Counter())[answer] += 1
+                tags.setdefault(name, {}).setdefault(label, Counter())[answer] += 1
+                if name != "当前热词" and answer != FORMAT:
+                    pairs.setdefault(name, Counter())[answers["当前热词"]+"→"+answer] += 1
+    return {"段数":clips,"修改处数":changes,"逐组":total,"与当前热词配对":pairs,"按初步分类":tags}
+
+
+def ablation(until):
+    """Offline, aggregate-only experiment. Never adjust preferences from these counts."""
+    from feedback import SENSITIVE
+    from hotwords import prompts
+    from offline.check_refiner import candidates
+    from offline.preferences import holdout
+    from voice import recognize, converter
+
+    held = holdout(REPORTS)
+    dataset = [
+        (k, old, new, labels)
+        for k, raw, old, new, labels in candidates(with_keys=True)
+        if k not in held and k[3:20] <= until and valid_audio(ROOT/k)
+        and not any(SENSITIVE.search(x) for x in (raw, old, new))
+    ]
+    terms = vocabulary()
+    engine = Engine()
+
+    def predict(path):
+        return {
+            "当前热词": recognize(path, QASR, engine, terms),
+            "无热词": recognize(path, QASR, engine, []),
+            "仅文字提示": converter.convert(engine.request(
+                model=QASR, audio=str(path), hotwords=prompts(terms), bias=False
+            ).strip()),
+            "Whisper": recognize(path, WHISPER, engine, []),
+        }
+
+    try:
+        return compare_edits(dataset, predict)
+    finally:
+        engine.close()
+
+
 def run(until, details=False, notes_only=False):
+    from offline.preferences import holdout
+    held = holdout(REPORTS)
     os.environ["HF_HUB_OFFLINE"] = "1"
     tally, joint, individual = Counter(), Counter(), [Counter(), Counter()]
-    dataset = [row for row in sorted(pending_pairs()) if row[0][3:20] <= until]
+    dataset = [row for row in sorted(pending_pairs()) if row[0] not in held and row[0][3:20] <= until]
     print("Clips", len(dataset), note_counts(dataset), flush=True)
     if notes_only:
         if details:
@@ -141,5 +200,11 @@ if __name__ == "__main__":
     parser.add_argument("--until", default=datetime.now().strftime("%Y-%m-%d/%H%M%S"))
     parser.add_argument("--details", action="store_true")
     parser.add_argument("--notes-only", action="store_true")
+    parser.add_argument("--ablation", action="store_true", help="Compare three hint settings and Whisper on the same private edits")
     args = parser.parse_args()
-    run(args.until, args.details, args.notes_only)
+    if args.ablation:
+        if args.details or args.notes_only:
+            parser.error("--ablation prints aggregate results only")
+        print(json.dumps(ablation(args.until), ensure_ascii=False, indent=2))
+    else:
+        run(args.until, args.details, args.notes_only)

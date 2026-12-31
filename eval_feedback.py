@@ -34,6 +34,7 @@ from learning import (
     stage,
     verified_case,
     verified_spacing,
+    period_policy,
 )
 from revisions import references, vocabulary
 
@@ -221,6 +222,9 @@ def version():
                 "inference.py",
                 "hotwords.py",
                 "layout.py",
+                "self_repair.py",
+                "refinement.py",
+                "numerals.py",
                 "hesitations.py",
                 "spelling.py",
             )
@@ -416,6 +420,18 @@ def pending_pairs(daily=None):
             continue
 
 
+def eligible_cases(entries):
+    from offline.preferences import holdout
+    try:
+        held = holdout(REPORTS)
+    except (ValueError, KeyError, AttributeError, OSError, TypeError, OverflowError):
+        # A broken blind manifest also suspends automatic promotion.
+        return ([], []), None
+    rows, styles = get_cases(entries)
+    return ([r for r in rows if r["audio"] not in held],
+            [r for r in styles if r["audio"] not in held]), held
+
+
 def build_report(summary=False, force=False):
     import fcntl
 
@@ -425,7 +441,7 @@ def build_report(summary=False, force=False):
     with (REPORTS / ".lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         entries = history()
-        rows, styles = get_cases(entries)
+        (rows, styles), held = eligible_cases(entries)
         full = [r for r in rows if r["scope"] == "full"]
         terms = [r for r in rows if r["scope"] == "terms"]
         manual = vocabulary()
@@ -440,16 +456,12 @@ def build_report(summary=False, force=False):
             # Expired WAVs retain their text labels, but cannot be new wins.
             available = [r for r in rows if r["audio"] in runs]
             selected, decision = promote(available, runs, proposed)
-            if manual != vocabulary() or get_cases(history()) != (rows, styles):
+            if manual != vocabulary() or eligible_cases(history()) != ((rows, styles), held):
                 raise RuntimeError("feedback changed during evaluation")
             case = verified_case(full + styles)
             spacing = verified_spacing(full + styles)
-            save_json(
-                PROFILE,
-                dict(
-                    base=signature(manual), terms=selected, case=case, spacing=spacing, evaluated_at=at
-                ),
-            )
+            if held is None:
+                decision = "盲听清单无法校验，保留之前的个人偏好，不启用新规则。"
             cases = []
             for r in terms:
                 variants = runs.get(r["audio"], {})
@@ -486,9 +498,29 @@ def build_report(summary=False, force=False):
             result = prev
         result["pending_days"] = {}
         pending = list(pending_pairs(result["pending_days"]))
+        from offline.preferences import simulate
+        policy = period_policy(full + styles, entries, (
+            row for row in pending if held is not None and row[0] not in held
+        ))
+        if not summary and held is not None:
+            save_json(
+                PROFILE, dict(base=signature(manual), terms=selected, case=case,
+                              spacing=spacing, evaluated_at=at, omit_empty_period=policy["eligible"])
+            )
+        profile = read_json(PROFILE, {})
+        active = isinstance(profile, dict) and profile.get("omit_empty_period") is True
+        if active and not policy["eligible"]:
+            # An undo or a changed holdout should stop the live rule on the
+            # next background summary, without running any ASR jobs.
+            profile["omit_empty_period"] = False
+            save_json(PROFILE, profile)
+            active = False
+        result["period_policy"] = dict(policy, active=active)
+        # Diagnostic only. Unverified edits never populate the active profile.
         # These are hypotheses about individual edits. Keep them out of the
         # reference set and user profile, even on a forced replay.
         labels = classify_pending(pending, {} if force else prev.get("edit_labels", {}), Engine)
+        result["preferences"] = simulate(pending, entries, REPORTS, labels=labels)
         result["edit_labels"] = labels
         result["edit_counts"] = dict(Counter(
             label for row in labels.values() for label in row
@@ -514,7 +546,7 @@ def build_report(summary=False, force=False):
             Counter(stage(entries.get(k, {}).get("transcript"), a, b) for k, a, b in pending)
         )
         exclude = {r["audio"] for r in full + styles} | {k for k, _, _ in pending}
-        result["overview"] = overview(entries, exclude)
+        result["overview"] = overview(entries, exclude | (held if held is not None else set(entries)))
         result["at"] = at
         result["advice"] = recommendations(result)
         save_json(DATA, result)

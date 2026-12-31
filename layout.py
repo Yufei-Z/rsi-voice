@@ -5,6 +5,7 @@ from hotwords import outside_quotes
 from hesitations import clean_hesitations, clean_after_punctuation
 from spelling import confirmed, spellings
 from numerals import normalize_numbers
+from self_repair import correct
 from refinement import NAME as REFINER, installed, restricted
 
 CONTEXT_LIMIT = 160
@@ -125,10 +126,14 @@ def _hint(part, start, end, name, context):
     return part[start:end]+"→"+name
 
 
-def format_text(text, model, engine, context="", *, following="", cleanup=True, numbers=True, audit=None):
+def format_text(text, model, engine, context="", *, following="", cleanup=True, numbers=True, repair=True, audit=None):
     """Format only dictated text. Reconcile the final delimiter at actual insertion."""
     context = context[-CONTEXT_LIMIT:] if model != OFF else ""
     following = following[:CONTEXT_LIMIT] if model != OFF else ""
+    if model in (AUTO, QWEN) and cleanup and repair:
+        text, action = correct(text, lambda pair: engine.request(model=QWEN, repair=pair))
+        if audit is not None and action != "skipped":
+            audit["refinement"] = action
     rendered = _format(text, AUTO if model == REFINER else model, engine, context, following, cleanup)
     if model == REFINER and cleanup:
         rendered, action = restricted(rendered, lambda s: engine.request(model=REFINER, text=s))

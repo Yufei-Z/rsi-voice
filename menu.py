@@ -24,6 +24,7 @@ PREVIEW_MODES = {
     "probe": ("只预览一次", "有声音后试识别一次，确认麦克风有输入。停录后再识别整段。"),
     "whole": ("停录后识别", "录音时只显示音量和状态，停录后再识别整段。"),
 }
+NO_REPAIR = STATE / "no-repair"
 NO_CONTEXT = STATE / "no-context"
 KEEP_FILLERS = STATE / "keep-fillers"
 KEEP_NUMERALS = STATE / "keep-numerals"
@@ -85,8 +86,8 @@ class MenuBar(NSObject):
         self.item.setAutosaveName_("LocalDictationWave")
         self.item.setBehavior_(0)
         self.item.setVisible_(True)
-        self.item.button().setToolTip_("一拍 · 语音输入法  ·  ⌥⌘")
-        self.menu = A.NSMenu.alloc().initWithTitle_("一拍 · 语音输入法")
+        self.item.button().setToolTip_("RSI 语音输入法  ·  ⌥⌘")
+        self.menu = A.NSMenu.alloc().initWithTitle_("RSI 语音输入法")
         self.menu.setAutoenablesItems_(False)
         self.menu.setDelegate_(self)
         self.item.setMenu_(self.menu)
@@ -157,7 +158,7 @@ class MenuBar(NSObject):
             return v
 
         banner = Banner.alloc().initWithFrame_(((0,0),(292,78)))
-        text("一拍 · 语音输入法",41,17,.5)
+        text("RSI 语音输入法",41,17,.5)
         self.detail = text("",13,12,.05)
         icon = A.NSImageView.alloc().initWithFrame_(((228,27),(35,31)))
         icon.setImage_(symbol("waveform"))
@@ -199,9 +200,9 @@ class MenuBar(NSObject):
         self.replay = add("重新回放评测","play.circle",o.run_replay,parent=submenu)
         submenu.addItem_(A.NSMenuItem.separatorItem())
         self.auto_feedback = add("自动记录听写内的修改",action=lambda _:self.switch(NO_FEEDBACK),parent=submenu)
-        self.auto_feedback.setToolTip_("仅保留本次听写内的修改差异，待确认后用于纠错评测。")
+        self.auto_feedback.setToolTip_("只记录听写内的改动。可核对位置时记下插入方式和是否紧邻括号，不保存周围文字。")
         self.learning = add("使用验证过的热词和排版偏好",action=lambda _:self.switch(NO_LEARNING),parent=submenu)
-        self.learning.setToolTip_("仅应用重复确认且在后续记录上通过验证的术语、大小写和中英间距。")
+        self.learning.setToolTip_("使用反复确认、后续验证通过的术语、大小写、中英间距和空白框短句末句号偏好。")
         add("录音与历史…","clock.arrow.circlepath",o.show,key="h")
         sep()
         self.models = []
@@ -219,6 +220,8 @@ class MenuBar(NSObject):
         self.use_digits = add("数字优先用 0–9", action=lambda _:self.switch(KEEP_NUMERALS))
         self.use_digits.setToolTip_("转换明确的编号、数值和百分比，保留前导零。取消勾选可保留识别器原来的写法。")
         self.clean_pauses = add("清理口头停顿和重复起头", action=lambda _:self.switch(KEEP_FILLERS))
+        self.repair = add("纠正明确的改口", action=lambda _:self.switch(NO_REPAIR))
+        self.repair.setToolTip_("智能断句和 Qwen 排版下生效。只删被明确替换的旧说法，或犹豫后重复的开头。保留含糊的否定，不回答问题。")
         self.words = add("编辑热词…","character.book.closed",lambda _:o.terms())
         self.preview_row = add("录音预览", "waveform")
         sub = A.NSMenu.alloc().initWithTitle_("录音预览")
@@ -230,13 +233,14 @@ class MenuBar(NSObject):
             choice.setToolTip_(detail)
             self.preview_items[mode] = choice
         self.warm = add("模型常驻内存",action=lambda _: self.switch(KEEP_WARM))
+        self.warm.setToolTip_("常驻时提前加载识别模型和已启用的改口模型，减少首次等待。关闭后空闲 5 分钟释放。")
         self.retention = add("录音保留 30 天，最多 1 GB",action=lambda _:self.switch(RETENTION))
         self.folder = add("打开录音文件夹", "folder", lambda _:A.NSWorkspace.sharedWorkspace().openFile_(str(AUDIO)))
         add("打开听写日志","doc.text",o.logs)
         self.access = add("允许自动输入…","lock",lambda _: A.NSWorkspace.sharedWorkspace().openURL_(
             NSURL.URLWithString_("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")))
         sep()
-        self.quit = add("退出听写","power",lambda _: A.NSApp.terminate_(None), key="q")
+        self.quit = add("退出 RSI","power",lambda _: A.NSApp.terminate_(None), key="q")
         self.sync()
 
     @objc.python_method
@@ -258,6 +262,12 @@ class MenuBar(NSObject):
             path.unlink()
         else:
             path.touch(mode=0o600)
+            if path == KEEP_WARM:
+                from layout import AUTO, QWEN
+                if self.owner.choices[0] == QASR:
+                    self.owner.jobs.put("warm")
+                if self.owner.choices[1] in (AUTO, QWEN):
+                    self.owner.jobs.put("warm-repair")
             if path == RETENTION:
                 self.owner.maintain()
             if path == NO_FEEDBACK:
@@ -278,6 +288,10 @@ class MenuBar(NSObject):
         self.use_context.setState_(int(not NO_CONTEXT.exists()))
         self.use_digits.setState_(int(not KEEP_NUMERALS.exists()))
         self.clean_pauses.setState_(int(not KEEP_FILLERS.exists()))
+        from layout import AUTO, QWEN
+        eligible = o.choices[1] in (AUTO, QWEN) and not KEEP_FILLERS.exists()
+        self.repair.setEnabled_(eligible)
+        self.repair.setState_(int(eligible and not NO_REPAIR.exists()))
         self.warm.setState_(int(KEEP_WARM.exists()))
         self.retention.setState_(int(RETENTION.exists()))
         self.access.setHidden_(bool(AX.AXIsProcessTrusted()))
@@ -287,6 +301,7 @@ class MenuBar(NSObject):
         self.today.setEnabled_(not (o.stream or o.pending or o.manual))
         self.practice.setEnabled_(not (o.stream or o.pending or o.manual) and PRACTICE_PAGE.is_file())
         self.review.setTitle_(f"复核修改…    {count} 条")
+        self.review.setToolTip_("优先回听疑似识别纠错，再看数字、否定等需要核实原意的修改。未确认的改稿不直接加入词表。")
         self.review.setEnabled_(bool(count and not (o.stream or o.pending or o.manual)))
         try:
             checks=len(o.audit_items())

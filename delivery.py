@@ -373,11 +373,12 @@ class Target:
 
 
 class Paste:
-    def __init__(self, target, text, *, smart_end=True):
+    def __init__(self, target, text, *, smart_end=True, omit_empty_period=False):
         self.target = target
         self.original = text
         self.text = text
         self.smart_end = smart_end
+        self.omit_empty_period = omit_empty_period
         self.bounds = None
         self.exact = False
         self.start = time.monotonic()
@@ -404,6 +405,10 @@ class Paste:
             selection, following = at_delivery(field, self.before)
             self.bounds = insertion_bounds(self.before, selection)
             self.text = at_boundary(self.original, following)
+            if self.omit_empty_period and self.before == "" and self.bounds == (0, 0):
+                from learning import short_statement
+                if short_statement(self.original):
+                    self.text = self.original[:-1]
 
     def poll(self):
         try:

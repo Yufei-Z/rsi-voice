@@ -58,7 +58,8 @@ class Engine:
         child = self.process
         child.stdin.write(json.dumps(payload) + "\n")
         child.stdin.flush()
-        if not select.select([child.stdout], [], [], 90)[0]:
+        timeout = 5 if "repair" in payload or (payload.get("warm") and payload.get("model") != QASR) else 90
+        if not select.select([child.stdout], [], [], timeout)[0]:
             child.kill()
             child.wait()
             raise TimeoutError("模型响应超时")
@@ -78,7 +79,7 @@ class Engine:
 def serve():
     os.environ.update(offline_environment())
     import mlx.core as mx
-    from layout import messages, REFINER
+    from layout import messages, QWEN, REFINER
     from asr_hints import transcribe
     from functools import lru_cache
 
@@ -98,7 +99,10 @@ def serve():
         from refinement import FOLDER
         return generator(FOLDER / "refiner", prepare(FOLDER, fetch=False))
 
-    def compute(model, audio=None, text=None, warm=False, hotwords=None, pcm=None, context="", hints=None, bias=True, edit=None, following=""):
+    def compute(model, audio=None, text=None, warm=False, hotwords=None, pcm=None, context="", hints=None, bias=True, edit=None, following="", repair=None):
+        if warm and model == QWEN:
+            formatter(QWEN)
+            return "ready"
         if warm:
             asr(model).generate(mx.zeros((16000,)), language="Chinese", max_tokens=4)
             return "ready"
@@ -118,10 +122,17 @@ def serve():
             return refiner()(text)
         import mlx_lm
         net, tokenizer = formatter(model)
-        if edit is not None:
-            from edit_intent import classifier_messages
-            prompt = tokenizer.apply_chat_template(classifier_messages(edit), tokenize=False,
+        if repair is not None or edit is not None:
+            if repair is not None:
+                from self_repair import repair_messages
+                conversation = repair_messages(repair)
+            else:
+                from edit_intent import classifier_messages
+                conversation = classifier_messages(edit)
+            prompt = tokenizer.apply_chat_template(conversation, tokenize=False,
                             add_generation_prompt=True, enable_thinking=False)
+            # Prefill the complete prompt. Reusing a split prefix changed
+            # borderline decisions on the quantized hybrid model.
             return mlx_lm.generate(net, tokenizer, prompt=prompt, max_tokens=4, verbose=False).strip()
         prompt = tokenizer.apply_chat_template(messages(text, context, hints, following), tokenize=False,
                          add_generation_prompt=True, enable_thinking=False)

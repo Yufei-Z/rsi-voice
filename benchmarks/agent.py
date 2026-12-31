@@ -56,7 +56,7 @@ def private_home(cache):
     ):
         raise RuntimeError("Launch the test in a fresh Python interpreter")
     real = Path.home()
-    with tempfile.TemporaryDirectory(prefix="yipai-test-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="rsi-test-") as tmp:
         home = Path(tmp)
         for rel in (
             "dictation-eval/Qwen3-ASR-1.7B-4bit",
@@ -123,7 +123,7 @@ def isolated_editor(voice):
                 (
                     w
                     for w in (attr(root, "Windows") or ())
-                    if attr(w, "Title") == "一拍 · 隔离评测"
+                    if attr(w, "Title") == "RSI · 隔离评测"
                 ),
                 None,
             )
@@ -203,7 +203,7 @@ def trial(app, child, board, item, pcm, live, *, source=Playback):
     if not isinstance(child, Field):
         check_session()
     board.clearContents()
-    board.setString_forType_("yipai-test-sentinel", string)
+    board.setString_forType_("rsi-test-sentinel", string)
     initial = command(child, "fill", parts=parts(item))
     if initial["text"] != "".join(parts(item)):
         raise RuntimeError("Editor fixture did not reset")
@@ -252,7 +252,7 @@ def trial(app, child, board, item, pcm, live, *, source=Playback):
         first_preview_ms=round(first, 1) if first is not None else None,
         paste_ms=round((state["time"] - stop) * 1000, 1) if state["time"] else None,
         verify_ms=round((settled - stop) * 1000, 1),
-        clipboard_restored=board.stringForType_(string) == "yipai-test-sentinel",
+        clipboard_restored=board.stringForType_(string) == "rsi-test-sentinel",
         single_event=state["events"] == 1,
         matched_readback=app.notice.startswith("已输入"),
         fallback="改用" in app.notice or "基础排版" in app.notice,
@@ -278,6 +278,8 @@ def test_app(home, args):
         raise RuntimeError("Unisolated profile")
     voice.STATE.mkdir(parents=True, exist_ok=True)
     voice.NO_FEEDBACK.touch()
+    if args.system.endswith("-original"):
+        voice.NO_REPAIR.touch()
 
     def no_device(*a, **kw):
         raise RuntimeError("Live microphone disabled in test suite")
@@ -404,6 +406,8 @@ if __name__ == "__main__":
         choices=[
             "qwen",
             "whisper",
+            "qwen-original",
+            "whisper-original",
             "qwen-refiner",
             "whisper-refiner",
             "qwen-full",

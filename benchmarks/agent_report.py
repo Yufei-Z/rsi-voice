@@ -12,6 +12,8 @@ SYSTEMS = (
     "before",
     "qwen",
     "whisper",
+    "qwen-original",
+    "whisper-original",
     "qwen-refiner",
     "whisper-refiner",
     "qwen-full",

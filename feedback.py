@@ -26,6 +26,34 @@ MAX_AGE = 14 * 86400
 MAX_PENDING = 2000
 
 
+def placement(before, bounds):
+    """Convert the verified insertion range to one category, saving no text."""
+    if not isinstance(before, str) or not isinstance(bounds, tuple) or len(bounds) != 2:
+        return None
+    start, stop = bounds
+    if not (type(start) is type(stop) is int and 0 <= start <= stop <= len(before)):
+        return None
+    if start != stop:
+        return "selection"
+    if not before.strip():
+        return "empty"
+    return "middle" if before[start:].strip() else "append"
+
+
+def parenthesis_context(before, bounds):
+    """Use only adjacent delimiters. Never retain text, offsets or the exact marks."""
+    if placement(before, bounds) is None:
+        return None
+    start, stop = bounds
+    if not start or before[start-1] not in "（(":
+        return "other"
+    if stop == len(before):
+        return "open"
+    if (before[start-1], before[stop]) in (("（", "）"), ("(", ")")):
+        return "pair"
+    return "other"
+
+
 def short_edit(a, b):
     # A single, short technical word may change two of its five letters.
     a, b = [s.strip(" .,，。!?！？").casefold() for s in (a, b)]

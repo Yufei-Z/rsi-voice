@@ -342,12 +342,69 @@ def apply_case(text, rules):
     return "".join(parts) + text[end:]
 
 
-def apply_preferences(text):
+def short_statement(text):
+    """The only sentence eligible for a learned period omission."""
+    return bool(
+        re.fullmatch(r"[\u3400-\u9fff]{2,30}。", text)
+        and not re.search(r"[零〇一二两三四五六七八九十百千万亿幺吗呢么谁哪几]|如何|为何|多少|可否|能否|请问", text)
+        and not NEGATIONS.search(text)
+        and not direction_words(text)
+        and not SENSITIVE.search(text)
+    )
+
+
+def period_policy(rows, entries, pending=()):
+    """Confirm on two examples, then require two newly recorded on later days.
+
+    A passive edit may suspend a rule by adding the period back. It can never
+    enable a rule. Require separate clips and wording, and the exact draft
+    actually observed at insertion, to prevent retry/context mismatches.
+    """
+    evidence = {}
+    conflict = set()
+    for row in rows:
+        key = row["audio"]
+        meta = entries.get(key, {})
+        old, new = row["original"], row["corrected"]
+        if meta.get("placement") != "empty" or meta.get("text") != old:
+            continue
+        if old + "。" == new and short_statement(new):
+            conflict.add(key)
+        if not short_statement(old):
+            continue
+        if new == old[:-1] and row.get("kind") in ("style", "correction"):
+            evidence.setdefault(key, row)
+        elif new == old:
+            conflict.add(key)
+    for key, old, new in pending:
+        meta = entries.get(key, {})
+        if (meta.get("placement") == "empty" and meta.get("text") == old
+                and old + "。" == new and short_statement(new)):
+            conflict.add(key)
+    distinct = {}
+    for row in sorted(evidence.values(), key=lambda r:r["saved_at"]):
+        distinct.setdefault(row["original"], row)
+    ordered = list(distinct.values())
+    later = 0
+    if len(ordered) >= 2:
+        # Use the confirmation date, not the original recording date.
+        cut = ordered[1]["saved_at"][:10]
+        later = sum(
+            row["audio"].split("/")[1] > cut and row["saved_at"][:10] > cut
+            for row in ordered[2:]
+        )
+    return {"confirmed": len(ordered), "later": later, "conflicts": len(conflict),
+            "eligible": later >= 2 and not conflict}
+
+
+def apply_preferences(text, *, options=None):
     try:
         profile = json.loads(PROFILE.read_text(encoding="utf8"))
         case = profile.get("case", {})
         spacing = profile.get("spacing", {})
         if isinstance(case, dict) and isinstance(spacing, dict) and not SENSITIVE.search(text):
+            if options is not None and profile.get("omit_empty_period") is True and short_statement(text):
+                options["omit_empty_period"] = True
             return apply_spacing(apply_case(text, case), spacing)
     except (OSError, ValueError, AttributeError, TypeError):
         pass

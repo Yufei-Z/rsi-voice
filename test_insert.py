@@ -224,6 +224,24 @@ class BothSides(unittest.TestCase):
         self.assertFalse(self.read())
         self.query.assert_not_called()
 
+    def test_verified_period_only_in_empty_readable_editor(self):
+        for left, selected, right, spoken, enabled, expected in [
+            ("", "", "", "稍后联系。", True, "稍后联系"),
+            ("", "", "", "稍后联系。", False, "稍后联系。"),
+            ("", "", "", "还能来吗？", True, "还能来吗？"),
+            ("", "", "", "请不要出门。", True, "请不要出门。"),
+            ("", "", "", "剩下32个。", True, "剩下32个。"),
+            ("开场。", "", "", "稍后联系。", True, "稍后联系。"),
+            ("", "旧话", "", "稍后联系。", True, "稍后联系。"),
+            ("", "", "后续", "稍后联系。", True, "稍后联系。"),
+        ]:
+            self.fill(left, selected, right)
+            paste = Paste(self.t, spoken, omit_empty_period=enabled)
+            with patch("delivery.attr", return_value=self.values["Value"]):
+                paste._prepare()
+                self.assertEqual(paste.text, expected)
+                self.assertEqual(paste.original, spoken)
+
     def test_at_paste_rereads_caret(self):
         p = Paste(self.t, "新内容。")
         self.fill("🚲", "旧内容", "。后文")
@@ -279,6 +297,37 @@ class BothSides(unittest.TestCase):
         self.assertEqual(at_boundary("你好。", ""), "你好。")
         self.assertEqual(at_boundary("说明。", ".pdf"), "说明。")
         self.assertEqual(at_boundary("。", "。"), "。")
+
+    def test_verified_placement_requires_context_and_edit_opt_in(self):
+        hidden = "这个片段只能暂时留在编辑器里（"
+        paste = Paste(self.t, "你好。")
+        paste.before = hidden
+        paste.bounds = len(hidden), len(hidden)
+        for context_off, edits_off, exact in [
+            (False, False, True),
+            (True, False, True),
+            (False, True, True),
+            (False, False, False),
+        ]:
+            job = Job(Path("fixture.wav"), datetime.now(), self.t, QASR, AUTO)
+            job.record = {"duration": 1.0, "transcript": "你好。"}
+            paste.exact = exact
+            with (
+                patch("voice.append_record") as log,
+                patch("voice.NO_CONTEXT") as context,
+                patch("voice.NO_FEEDBACK") as disable,
+            ):
+                context.exists.return_value = context_off
+                disable.exists.return_value = edits_off
+                job.save_result("你好。", paste, "已输入")
+                fields = log.call_args.kwargs
+                self.assertNotIn(hidden, str(log.call_args))
+                if exact and not context_off and not edits_off:
+                    self.assertEqual(fields["placement"], "append")
+                    self.assertEqual(fields["parenthesis"], "open")
+                else:
+                    self.assertNotIn("parenthesis", fields)
+                    self.assertNotIn("placement", fields)
 
     def test_journal_stores_exact_delivery_without_context(self):
         job = Job(

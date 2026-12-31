@@ -23,7 +23,7 @@ def main():
         A.NSBackingStoreBuffered,
         False,
     )
-    win.setTitle_("一拍 · 隔离评测")
+    win.setTitle_("RSI · 隔离评测")
     view = A.NSTextView.alloc().initWithFrame_(((0, 0), (600, 180)))
     view.setRichText_(False)
     view.setAutomaticTextReplacementEnabled_(False)

@@ -19,9 +19,9 @@ from Foundation import NSObject
 import numpy as np
 from opencc import OpenCC
 from menu import MenuBar, preview_policy, KEEP_WARM, RETENTION, STATE, NO_CONTEXT, KEEP_FILLERS, maintain_audio
-from menu import NO_FEEDBACK, NO_LEARNING, KEEP_NUMERALS
-from feedback import journal_text, pending_files, read_pending, pending_path, prune_pending
-from feedback_report import PAGE, review_queue
+from menu import NO_REPAIR, NO_FEEDBACK, NO_LEARNING, KEEP_NUMERALS
+from feedback import parenthesis_context, placement, journal_text, pending_files, read_pending, pending_path, prune_pending
+from feedback_report import PAGE, prioritized, review_queue
 from feedback_runner import Evaluator
 from edit_watch import EditWatch
 from learning import active_terms, apply_preferences, audit_reason, early_speech, risk_alert
@@ -43,7 +43,7 @@ REOPEN = STATE / "show-window"
 ASR = [QASR, WHISPER]
 LABELS = {QASR: "Qwen3-ASR · 1.7B", WHISPER: "Whisper Turbo · Q4",
           AUTO: "智能断句 · 按需用 3.5", QWEN: "Qwen3.5 · 2B",
-          OFF: "仅基础排版", REFINER: "改口精简 · 实验"}
+          OFF: "仅基础排版", REFINER: "Refiner · 限制改写"}
 converter = OpenCC("t2s")
 
 
@@ -66,6 +66,7 @@ class Job:
     first_preview_ms: int | None = None
     record: dict = field(default_factory=dict, repr=False)
     refinement: str | None = None
+    omit_empty_period: bool = False
 
     def save_result(self, text, paste=None, outcome=None):
         """Write once, after insertion, so the journal is also the edit baseline."""
@@ -83,6 +84,11 @@ class Job:
         else:
             state = "not_sent"
         elapsed = round(1000*(time.monotonic()-self.stopped_at)) if self.stopped_at else None
+        if state == "exact" and not NO_FEEDBACK.exists() and not NO_CONTEXT.exists():
+            location = placement(getattr(paste, "before", None), getattr(paste, "bounds", None))
+            if location:
+                info["placement"] = location
+                info["parenthesis"] = parenthesis_context(paste.before, paste.bounds)
         if paste and paste.original != text and paste.original.startswith(text):
             # Retain only a generated suffix, never the editor's next character.
             suffix = paste.original[len(text):]
@@ -122,6 +128,11 @@ def recognize(path, name, engine, hotwords=None):
     return converter.convert(raw.strip())
 
 
+def warm_repairs(choices):
+    return (choices[1] in (AUTO, QWEN) and not NO_REPAIR.exists()
+            and not KEEP_FILLERS.exists())
+
+
 def worker(jobs, events, idle_seconds=300):
     engine = Engine()
     while True:
@@ -144,12 +155,31 @@ def worker(jobs, events, idle_seconds=300):
                 if not session.closed:
                     raw = decode(engine, session.model, job.pcm, session.terms)
                     events.put(("preview", (job, raw)))
+                    if (getattr(session, "prepare_repair", False) and not session.closed
+                            and jobs.empty() and raw):
+                        from self_repair import propose
+                        cut = propose(raw)
+                        if cut and cut.kind == "correction":
+                            session.prepare_repair = False
+                            try:
+                                engine.request(model=QWEN, warm=True)
+                            except (OSError, TypeError, RuntimeError, ValueError):
+                                logging.info("Repair model warm-up unavailable")
             except Exception:
                 logging.exception("Preview failed")
                 events.put(("preview", (job, None)))
             finally:
                 jobs.task_done()
                 del session, job
+            continue
+        if job == "warm-repair":
+            try:
+                if KEEP_WARM.exists() and not NO_REPAIR.exists() and not KEEP_FILLERS.exists():
+                    engine.request(model=QWEN, warm=True)
+            except (OSError, TypeError, RuntimeError, ValueError):
+                logging.info("Repair model warm-up unavailable")
+            finally:
+                jobs.task_done()
             continue
         if job == "warm":
             try:
@@ -205,7 +235,8 @@ def worker(jobs, events, idle_seconds=300):
                     logging.info("Editor context available=%s", bool(context))
                 metrics = {}
                 text = format_text(source_text, job.formatter, engine, context=context.before,
-                                   following=context.after, numbers=numbers, cleanup=not KEEP_FILLERS.exists(), audit=metrics)
+                                   following=context.after, numbers=numbers, cleanup=not KEEP_FILLERS.exists(),
+                                   repair=not NO_REPAIR.exists(), audit=metrics)
                 job.refinement = metrics.get("refinement")
             except Exception as exc:
                 logging.warning("Formatting failure: %s", type(exc).__name__)
@@ -217,7 +248,9 @@ def worker(jobs, events, idle_seconds=300):
             if job.cancelled:
                 continue
             if job.formatter != OFF and not NO_LEARNING.exists():
-                text = apply_preferences(text)
+                style = {}
+                text = apply_preferences(text, options=style)
+                job.omit_empty_period = style.get("omit_empty_period", False)
             finished = time.monotonic()
             job.warning = risk_alert(text, near_start)
             job.audit = bool(audit_reason(transcript,text,near_start))
@@ -230,7 +263,10 @@ def worker(jobs, events, idle_seconds=300):
                               numbers=numbers, queue_ms=round((started-job.queued_at)*1000) if job.queued_at else None,
                               asr_seconds=round(recognized-started, 2), format_seconds=round(finished-recognized, 2))
             if job.refinement:
-                job.record["refinement"] = job.refinement
+                if job.formatter in (AUTO, QWEN):
+                    job.record["repair_decision"] = job.refinement
+                else:
+                    job.record["refinement"] = job.refinement
                 if job.refinement == "unavailable":
                     fallback.append("改口模型不可用，已保留原稿")
             job.live = None  # release audio buffers before the worker idles
@@ -327,6 +363,8 @@ class Voice:
                 self.choices = choices
         if self.choices[0] == QASR:
             self.jobs.put("warm")
+        if KEEP_WARM.exists() and warm_repairs(self.choices):
+            self.jobs.put("warm-repair")
         threading.Thread(target=worker, args=(self.jobs, self.events), daemon=True).start()
 
     def run(self):
@@ -386,7 +424,7 @@ class Voice:
         style = A.NSWindowStyleMaskTitled | A.NSWindowStyleMaskMiniaturizable | A.NSWindowStyleMaskClosable
         self.window = A.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
             ((0, 0), (476, 432)), style, A.NSBackingStoreBuffered, False)
-        self.window.setTitle_("一拍 · 语音输入法")
+        self.window.setTitle_("RSI 语音输入法")
         self.window.setAppearance_(A.NSAppearance.appearanceNamed_(A.NSAppearanceNameDarkAqua))
         self.window.setBackgroundColor_(A.NSColor.colorWithSRGBRed_green_blue_alpha_(.095, .105, .135, 1))
         self.window.setTitlebarAppearsTransparent_(True)
@@ -398,7 +436,7 @@ class Voice:
         self.controls = Controls.alloc().init()
         self.controls.owner = self
         self.accent = A.NSColor.colorWithSRGBRed_green_blue_alpha_(.36, .86, .76, 1)
-        heading = self.label_at("一拍", 22, 384, 90, 32)
+        heading = self.label_at("RSI", 22, 384, 90, 32)
         heading.setFont_(A.NSFont.boldSystemFontOfSize_(23))
         self.meter = self.label_at("⌥  ⌘", 104, 385, 184, 25)
         self.meter.setTextColor_(self.accent)
@@ -554,7 +592,7 @@ class Voice:
         if self.stream or self.pending:
             return
         self.watch.stop()
-        for item in self.cycle_items(pending_files(),self.last_reviewed):
+        for item in self.cycle_items(prioritized(pending_files()),self.last_reviewed):
             try:
                 path, original, edited = read_pending(item)
                 self.notice = review(path,original,edited,pending=True)
@@ -783,6 +821,7 @@ class Voice:
                 self.level = 0
                 mode = preview_policy() if self.record_choices[0] == QASR else "whole"
                 self.live = Stream(16000, self.record_choices[0], live_vocabulary(), mode=mode)
+                self.live.prepare_repair = warm_repairs(self.record_choices)
                 self.use_preview = mode != "whole"
                 self.sync_escape()
                 self.started_clock = time.monotonic()
@@ -897,7 +936,8 @@ class Voice:
             job, text, fallback = self.deliveries[0]
             if self.paste is None:
                 self.stage = "正在输入"
-                self.paste = Paste(job.target, text, smart_end=not NO_CONTEXT.exists())
+                self.paste = Paste(job.target, text, smart_end=not NO_CONTEXT.exists(),
+                                   omit_empty_period=job.omit_empty_period and not NO_LEARNING.exists())
             try:
                 result = self.paste.poll()
                 if self.paste.sent is not None:

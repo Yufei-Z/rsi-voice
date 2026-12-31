@@ -174,7 +174,7 @@ class Preview(NSObject):
                 ((0, 0), (754, 411)), style, A.NSBackingStoreBuffered, False
             )
         )
-        win.setTitle_("一拍 · 整理上次听写")
+        win.setTitle_("RSI · 整理上次听写")
         win.setReleasedWhenClosed_(False)
         win.setRestorable_(False)
         win.setDelegate_(self)
