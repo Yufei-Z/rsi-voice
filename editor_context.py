@@ -197,30 +197,43 @@ def snapshot(target, *, both=False):
             return None
 
 
-def at_delivery(field, value):
-    """Read the current boundary again instead of trusting an earlier ASR snapshot."""
+def at_delivery(field, value, *, parentheses=True):
+    """Read both live edges. An unavailable suffix is different from verified EOF."""
+    unknown = None, Surroundings(), False
     if field is None:
-        return None, ""
+        return unknown
     try:
         if attr(field, "Subrole") == "AXSecureTextField" or attr(
             field, "ProtectedContent"
         ):
-            return None, ""
+            return unknown
         selection = _selection(field)
         if selection is None:
-            return None, ""
+            return unknown
         size = attr(field, "NumberOfCharacters")
         if size is not None and not isinstance(size, int):
-            return None, ""
+            return unknown
+        pos, length = selection
+        end = pos + length
+        if size is not None and end > size:
+            return unknown
         if isinstance(value, str) and len(value) <= 8192:
-            context = from_value(value, selection, expected_size=size)
-            if context is None:
-                return None, ""
-            return selection, context.after[:12]
-        end = sum(selection)
-        if size is not None and not 0 <= end <= size:
-            return None, ""
-        length = min(size - end, 12) if size is not None else 1
-        return selection, _range(field, end, length, False) or ""
+            around = from_value(value, selection, expected_size=size)
+            if around is not None:
+                # A bounded preview must not masquerade as the complete suffix.
+                complete = len(around.after) < CONTEXT_LIMIT or (
+                    size is not None and end + len(around.after.encode("utf-16-le")) // 2 == size
+                )
+                return selection, around, complete
+        # Some web editors expose only ranges or a placeholder AXValue. Never
+        # infer full-document offsets or a feedback anchor from that placeholder.
+        n = min(pos, CONTEXT_LIMIT) if parentheses else 0
+        left = _range(field, pos - n, n, True) or ""
+        count = min(size - end, CONTEXT_LIMIT) if size is not None else 1
+        right = _range(field, end, count, False)
+        if _selection(field) != selection:
+            return unknown
+        known = right is not None and size is not None and end + count == size
+        return None, Surroundings(left, right or ""), known
     except (objc.error, OSError, RuntimeError, TypeError, ValueError, OverflowError):
-        return None, ""
+        return unknown

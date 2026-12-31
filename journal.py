@@ -40,7 +40,41 @@ def append_record(started, duration, transcript, text, directory=DIRECTORY, **me
         out.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
 
-def recent_results(paths):
+# Only the formatter's own trailing punctuation can be restored on a repeat.
+# Never persist editor text in the reversible suffix.
+_ENDS = "，、。；：！？.,:;!?)） \t\u3000\u00a0"
+
+
+def insertion_metadata(original, delivered):
+    if delivered == original:
+        return {}
+    added = delivered.endswith(("）", ")")) and not original.startswith(delivered)
+    base = delivered[:-1] if added else delivered
+    if not base or not original.startswith(base):
+        return {}
+    suffix = original[len(base):]
+    if len(suffix) > 8 or suffix.strip(_ENDS):
+        return {}
+    meta = {"boundary_close": True} if added else {}
+    if suffix:
+        meta["standalone_end"] = suffix
+    return meta
+
+
+def standalone_text(row):
+    """Reconstruct the unadapted formatter output for a new destination."""
+    text = row["text"]
+    suffix = row.get("standalone_end", "")
+    if not isinstance(suffix, str) or len(suffix) > 8 or suffix.strip(_ENDS):
+        return text
+    if row.get("boundary_close") is True:
+        if len(text) <= 1 or not text.endswith(("）", ")")):
+            return text
+        text = text[:-1]
+    return text + suffix
+
+
+def recent_results(paths, *, originals=None):
     results = {}
     wanted = {str(path.relative_to(DIRECTORY)): path for path in paths}
     for day in {path.parent.name for path in paths}:
@@ -52,8 +86,12 @@ def recent_results(paths):
                 entry = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if entry.get("audio") in wanted and entry.get("text"):
-                results[wanted[entry["audio"]]] = entry["text"]
+            if (isinstance(entry, dict) and isinstance(entry.get("audio"), str)
+                    and entry["audio"] in wanted and isinstance(entry.get("text"), str) and entry["text"]):
+                target = wanted[entry["audio"]]
+                results[target] = entry["text"]
+                if originals is not None:
+                    originals[target] = standalone_text(entry)
     return results
 
 

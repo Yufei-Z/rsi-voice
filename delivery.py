@@ -9,6 +9,7 @@ import ApplicationServices as AX
 import Quartz as Q
 
 from clipboard import TemporaryClipboard
+from parentheses import in_parentheses
 
 
 def at_boundary(text, after):
@@ -373,11 +374,12 @@ class Target:
 
 
 class Paste:
-    def __init__(self, target, text, *, smart_end=True, omit_empty_period=False):
+    def __init__(self, target, text, *, smart_end=True, omit_empty_period=False, parentheses=True):
         self.target = target
         self.original = text
         self.text = text
         self.smart_end = smart_end
+        self.parentheses = parentheses
         self.omit_empty_period = omit_empty_period
         self.bounds = None
         self.exact = False
@@ -402,9 +404,14 @@ class Paste:
         self.text = self.original
         self.bounds = None
         if field is not None and self.smart_end:
-            selection, following = at_delivery(field, self.before)
+            selection, edges, known = at_delivery(field, self.before, parentheses=self.parentheses)
             self.bounds = insertion_bounds(self.before, selection)
-            self.text = at_boundary(self.original, following)
+            if self.parentheses:
+                inside = in_parentheses(self.original, edges.before, edges.after, tail_known=known)
+                if inside is not None:
+                    self.text = inside
+                    return
+            self.text = at_boundary(self.original, edges.after[:12])
             if self.omit_empty_period and self.before == "" and self.bounds == (0, 0):
                 from learning import short_statement
                 if short_statement(self.original):

@@ -11,7 +11,8 @@ from datetime import datetime
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from journal import DIRECTORY
+from journal import DIRECTORY, standalone_text
+from parentheses import in_parentheses
 
 PENDING = DIRECTORY / "修订" / "待确认"
 REPORTS = DIRECTORY / "优化"
@@ -186,15 +187,19 @@ def draft_variants(row):
     if not isinstance(text, str) or not text:
         return
     yield text
-    suffix = row.get("standalone_end")
-    marks = "，、。；：！？.,:;!?"
-    if (isinstance(suffix, str) and 0 < len(suffix) <= 8
-            and not suffix.strip(marks + " ")):
-        yield text + suffix
-    if not text.endswith(("...", "……")):
-        trimmed = text.rstrip(marks).rstrip()
-        if trimmed and trimmed != text:
+    original = standalone_text(row)
+    if original != text:
+        yield original
+    if not original.endswith(("...", "……")):
+        trimmed = original.rstrip("，、。；：！？.,:;!?").rstrip()
+        if trimmed and trimmed != original and trimmed != text:
             yield trimmed
+    # Repeating the same dictation can legitimately add or reuse a closer.
+    # These variants only resolve the hash of an actual captured edit.
+    for left, right in (("（", ""), ("(", ""), ("（", "）")):
+        variant = in_parentheses(original, left, right, tail_known=True)
+        if variant and variant not in (text, original):
+            yield variant
 
 
 def journal_rows(path):

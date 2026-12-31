@@ -19,7 +19,7 @@ from Foundation import NSObject
 import numpy as np
 from opencc import OpenCC
 from menu import MenuBar, preview_policy, KEEP_WARM, RETENTION, STATE, NO_CONTEXT, KEEP_FILLERS, maintain_audio
-from menu import NO_REPAIR, NO_FEEDBACK, NO_LEARNING, KEEP_NUMERALS
+from menu import NO_PARENTHESES, NO_REPAIR, NO_FEEDBACK, NO_LEARNING, KEEP_NUMERALS
 from feedback import parenthesis_context, placement, journal_text, pending_files, read_pending, pending_path, prune_pending
 from feedback_report import PAGE, prioritized, review_queue
 from feedback_runner import Evaluator
@@ -36,7 +36,7 @@ from edit_panel import review, today_dialog
 from edit_intent import today_edits
 from hotkey import ModifierChord, InsertLastHotkey, EscapeHotkey
 from inference import Engine, QASR, WHISPER, local_model, offline_environment
-from journal import DIRECTORY, append_record, recent_audio, recent_results, save_audio
+from journal import DIRECTORY, append_record, insertion_metadata, recent_audio, recent_results, save_audio
 from layout import AUTO, MODELS, OFF, QWEN, REFINER, format_text
 
 REOPEN = STATE / "show-window"
@@ -89,16 +89,13 @@ class Job:
             if location:
                 info["placement"] = location
                 info["parenthesis"] = parenthesis_context(paste.before, paste.bounds)
-        if paste and paste.original != text and paste.original.startswith(text):
-            # Retain only a generated suffix, never the editor's next character.
-            suffix = paste.original[len(text):]
-            if 0 < len(suffix) <= 8 and not suffix.strip("，、。；：！？.,:;!? "):
-                info["standalone_end"] = suffix
+        if paste:
+            info.update(insertion_metadata(paste.original, text))
         try:
             append_record(self.started, info.pop("duration"), info.pop("transcript"), text,
                           **info, delivery=state, stop_to_result_ms=elapsed,
                           first_preview_ms=self.first_preview_ms,
-                          boundary_trimmed=bool(paste and paste.original != text))
+                          boundary_trimmed=bool(info.get("standalone_end")))
             return True
         except OSError:
             logging.exception("Writing journal")
@@ -342,10 +339,11 @@ class Voice:
         self.last_delivery = None
         self.insertion = None
         self.saved = recent_audio()
-        self.results = recent_results(self.saved)
+        originals = {}
+        self.results = recent_results(self.saved, originals=originals)
         self.last_path = next((p for p in self.saved if p in self.results),None)
         self.last = self.results.get(self.last_path,"")
-        self.repeat_text = self.last
+        self.repeat_text = originals.get(self.last_path, self.last)
         self.recording_target = None
         self.live = None
         self.anchor = None
@@ -662,7 +660,7 @@ class Voice:
         if self.manual or self.pending or self.stream or not self.last:
             return
         self.manual = Paste(Target.capture(allow_web_context=True), self.repeat_text or self.last,
-                            smart_end=not NO_CONTEXT.exists())
+                            smart_end=not NO_CONTEXT.exists(), parentheses=not NO_PARENTHESES.exists())
         self.manual_path = self.last_path
 
     def track_insertion(self, path, paste):
@@ -937,6 +935,7 @@ class Voice:
             if self.paste is None:
                 self.stage = "正在输入"
                 self.paste = Paste(job.target, text, smart_end=not NO_CONTEXT.exists(),
+                                   parentheses=not NO_PARENTHESES.exists(),
                                    omit_empty_period=job.omit_empty_period and not NO_LEARNING.exists())
             try:
                 result = self.paste.poll()

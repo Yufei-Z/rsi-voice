@@ -224,6 +224,115 @@ class BothSides(unittest.TestCase):
         self.assertFalse(self.read())
         self.query.assert_not_called()
 
+    def test_parentheses_are_checked_on_the_live_selection(self):
+        for left, old, right, spoken, expected in [
+            ("备注（", "", "", "下午见。", "下午见）"),
+            ("备注（", "", "）。", "下午见。", "下午见"),
+            ("备注（", "", "，然后回家。", "下午见。", "下午见）"),
+            ("备注（", "", "，之后再议）", "下午见。", "下午见"),
+            ("🚲备注（", "旧🐿️", "）完", "下周五。", "下周五"),
+            ("🚲备注（", "旧🐿️", "", "下周五。", "下周五）"),
+            ("备注(", "", "", "大约3.14。", "大约3.14)"),
+            ("备注( ", "", " )", "大约3.14。", "大约3.14"),
+            ("这里（例如", "", "", "橙子。", "橙子）"),
+            ("问题（", "", "", "有空吗？", "有空吗？）"),
+            ("问题（", "", "）", "有空吗？", "有空吗？"),
+            ("问题（", "", "", "可以！", "可以！）"),
+            ("原来（到此）", "", "", "新句。", "新句。"),
+            ("没括号", "", "。", "新句。", "新句"),
+            ("原来", "（选中）", "", "替换。", "替换。"),
+            ("只保留（", "", "\n下一行", "第一行。", "第一行）"),
+            ("没有跨行（\n", "", "", "新句。", "新句。"),
+            ("补充（", "", "右边还有正文", "不确定。", "不确定。"),
+        ]:
+            with self.subTest(left=left, old=old, right=right, spoken=spoken):
+                self.fill(left, old, right)
+                p = Paste(self.t, spoken)
+                with patch(
+                    "delivery.attr", side_effect=lambda f, k: self.values.get(k)
+                ):
+                    p._prepare()
+                self.assertEqual(p.text, expected)
+                self.assertEqual(p.original, spoken)
+                self.assertEqual(p.bounds, (len(left), len(left) + len(old)))
+                self.assertEqual(p.before, left + old + right)
+
+    def test_fresh_caret_not_stale_or_disabled_context(self):
+        p = Paste(self.t, "补充。")
+        with patch("delivery.attr", side_effect=lambda f, k: self.values.get(k)):
+            self.fill("🚲（", "", "")
+            p._prepare()
+            self.assertEqual(p.text, "补充）")
+            self.fill("新位置", "", "")
+            p._prepare()
+            self.assertEqual(p.text, "补充。")
+            self.fill("（", "", "）")
+            p._prepare()
+            self.assertEqual(p.text, "补充")
+            for options in ({"smart_end": False}, {"parentheses": False}):
+                disabled = Paste(self.t, "补充。", **options)
+                disabled._prepare()
+                self.assertEqual(disabled.text, "补充。")
+            self.fill("（", "", "。")
+            disabled = Paste(self.t, "补充。", parentheses=False)
+            disabled._prepare()
+            self.assertEqual(disabled.text, "补充")
+            self.values.update(ProtectedContent=True)
+            with self.assertRaises(PermissionError):
+                p._prepare()
+
+    def test_range_only_editor_must_prove_the_end(self):
+        p = Paste(self.t, "备注。")
+        self.fill("🚲描述（", "", "")
+        with patch("delivery.attr", return_value=None):
+            p._prepare()
+            self.assertEqual(p.text, "备注）")
+            self.values.pop("NumberOfCharacters")
+            p._prepare()
+            self.assertEqual(p.text, "备注。")
+            self.fill("🚲描述（", "", "）")
+            self.values.pop("NumberOfCharacters")
+            p._prepare()
+            self.assertEqual(p.text, "备注")
+            self.fill("🚲描述（", "", "还没写完）")
+            self.query.side_effect = lambda *_: (-25205, None)
+            p._prepare()
+            self.assertEqual(p.text, "备注。")
+            with patch.object(
+                editor_context, "_selection", side_effect=[(3, 0), (5, 0)]
+            ):
+                self.assertFalse(editor_context.at_delivery(self.t.field, None)[1])
+
+    def test_placeholder_value_uses_validated_ranges_without_feedback_anchor(self):
+        p = Paste(self.t, "快到了。")
+        self.fill("🚲备注（", "旧字", "")
+        with patch("delivery.attr", return_value=""):
+            p._prepare()
+            self.assertEqual(p.text, "快到了）")
+            self.assertIsNone(p.bounds)
+            self.fill("🚲备注（", "", "）")
+            p._prepare()
+            self.assertEqual(p.text, "快到了")
+            self.assertIsNone(p.bounds)
+            self.query.side_effect = lambda *_: (-25205, None)
+            p._prepare()
+            self.assertEqual(p.text, "快到了。")
+
+    def test_do_not_close_from_a_stale_or_truncated_document(self):
+        p = Paste(self.t, "备注。")
+        with patch("delivery.attr", side_effect=lambda f, k: self.values.get(k)):
+            self.fill("前面（", "", "")
+            self.values["NumberOfCharacters"] += 1
+            p._prepare()
+            self.assertEqual(p.text, "备注。")
+            self.fill("短（", "", "，" + "甲" * 180 + "）")
+            p._prepare()
+            self.assertFalse(p.text.endswith("）"))
+            self.fill("甲" * 8500 + "（", "", "")
+            p._prepare()
+            self.assertEqual(p.text, "备注）")
+            self.assertIsNone(p.bounds)
+
     def test_verified_period_only_in_empty_readable_editor(self):
         for left, selected, right, spoken, enabled, expected in [
             ("", "", "", "稍后联系。", True, "稍后联系"),
