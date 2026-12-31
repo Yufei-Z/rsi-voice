@@ -71,7 +71,10 @@ class Preview:
 
 
 class Stream:
-    def __init__(self, rate, model, terms):
+    def __init__(self, rate, model, terms, *, mode="rolling"):
+        if mode not in ("rolling", "probe", "whole"):
+            raise ValueError("Unknown preview mode")
+        self.mode = mode
         self.rate = rate
         self.model = model
         self.terms = terms
@@ -103,6 +106,8 @@ class Stream:
             self.levels.extend(rms.tolist())
 
     def next_preview(self):
+        if self.mode == "whole" or (self.mode == "probe" and self.probed):
+            return None
         n = len(self.levels)
         if self.busy or self.closed or n < self.retry_after or n-self.offset < STEP or n-self.last < 10:
             return None
@@ -110,7 +115,7 @@ class Stream:
         # Adapt the quiet threshold to the current speaker volume.
         threshold = min(400, max(32, np.percentile(recent, 90)*.105))
         cut = None
-        if (not self.fallback and MIN_WINDOW+LOOKAHEAD <= n-self.offset <= MAX_WINDOW
+        if (self.mode == "rolling" and not self.fallback and MIN_WINDOW+LOOKAHEAD <= n-self.offset <= MAX_WINDOW
                 and max(self.levels[-GAP:]) < threshold):
             # Start the next window at an earlier pause. End this one only
             # after hearing at least 900 ms of speech and a second quiet gap.

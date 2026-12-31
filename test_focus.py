@@ -79,6 +79,67 @@ class PanelFocusTests(unittest.TestCase):
         self.focus[(self.popover,"Subrole")]="AXSecureTextField"
         self.assertIsNone(Target.capture())
 
+    def generic_system_focus(self):
+        self.visible.return_value = (None, None)
+        self.enterContext(patch.object(delivery, "owner", side_effect=lambda e: self.host if e else None))
+        self.focus.update({
+            (0, "FocusedUIElement"): "group",
+            ("group", "Role"): "AXGroup",
+            ("group", "Window"): "window",
+            (self.host, "FocusedWindow"): "window",
+            (self.host, "FocusedUIElement"): "input",
+            ("input", "Role"): "AXTextArea",
+            ("input", "Focused"): True,
+            ("input", "Window"): "window",
+            ("input", "Parent"): "group",
+        })
+
+    def test_focused_editor_inside_reported_group(self):
+        self.generic_system_focus()
+        initial = Target.capture(allow_web_context=True)
+        self.assertEqual(initial.focus_source, "confirmed-descendant")
+        self.assertEqual(initial.field, "input")
+        self.assertTrue(initial.matches(Target.capture()))
+        self.focus[0, "FocusedUIElement"] = "input"
+        self.assertTrue(initial.matches(Target.capture()))
+        self.keys.assert_not_called()
+        self.clip.assert_not_called()
+
+    def test_recovery_cannot_cross_a_window_or_use_a_stale_edit(self):
+        self.generic_system_focus()
+        for key, value in [
+            (("input", "Window"), "other"),
+            ((self.host, "FocusedWindow"), "other"),
+            (("input", "Focused"), False),
+            (("input", "Parent"), "other"),
+            (("input", "Parent"), "input"),
+            (("input", "Subrole"), "AXSecureTextField"),
+            (("input", "ProtectedContent"), True),
+            (("input", "Enabled"), False),
+            (("group", "ProtectedContent"), True),
+            (("input", "Role"), "AXButton"),
+        ]:
+            with self.subTest(key=key), patch.dict(self.focus, {key: value}):
+                self.assertIsNone(Target.capture())
+        self.keys.assert_not_called()
+        self.clip.assert_not_called()
+
+    def test_focused_editor_beats_conflicting_app_focus(self):
+        self.generic_system_focus()
+        self.focus["group", "Role"] = "AXTextField"
+        self.focus["group", "Focused"] = True
+        self.assertEqual(Target.capture().field, "group")
+
+    def test_moving_focus_invalidates_secondary_lookup(self):
+        self.generic_system_focus()
+        sequence = iter(("input", "other"))
+        def lookup(obj, key):
+            if (obj, key) == (self.host, "FocusedUIElement"):
+                return next(sequence)
+            return self.focus.get((obj, key))
+        with patch.object(delivery, "attr", side_effect=lookup):
+            self.assertIsNone(Target.capture())
+
     def test_delayed_editor_from_cold_window(self):
         self.visible.return_value = (None,None)
         self.focus[(self.host,"FocusedUIElement")] = None

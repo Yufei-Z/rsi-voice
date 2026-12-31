@@ -10,6 +10,7 @@ from Foundation import NSFileManager, NSObject, NSURL
 
 from journal import AUDIO, cleanup_candidates, recordings
 from feedback import pending_files, REPORTS
+from inference import QASR
 from refinement import installed
 
 PRACTICE_PAGE = Path(__file__).resolve().parent / "docs" / "index.html"
@@ -17,11 +18,37 @@ STATE = Path.home() / "Library/Application Support/LocalDictation"
 RETENTION = STATE / "limit-recordings"
 KEEP_WARM = STATE / "keep-warm"
 WHOLE_ONLY = STATE / "whole-only"
+PREVIEW_ONCE = STATE / "preview-once"
+PREVIEW_MODES = {
+    "rolling": ("持续预览", "边说边更新预览，长录音可复用已经核对的片段。"),
+    "probe": ("只预览一次", "有声音后试识别一次，确认麦克风有输入。停录后再识别整段。"),
+    "whole": ("停录后识别", "录音时只显示音量和状态，停录后再识别整段。"),
+}
 NO_CONTEXT = STATE / "no-context"
 KEEP_FILLERS = STATE / "keep-fillers"
 KEEP_NUMERALS = STATE / "keep-numerals"
 NO_FEEDBACK = STATE / "no-feedback"
 NO_LEARNING = STATE / "no-learning"
+
+
+def preview_policy():
+    # Keep the existing whole-only preference across an upgrade.
+    if WHOLE_ONLY.exists():
+        return "whole"
+    return "probe" if PREVIEW_ONCE.exists() else "rolling"
+
+
+def save_preview_policy(mode):
+    if mode not in PREVIEW_MODES:
+        raise ValueError("Unknown preview mode")
+    flags = {"whole": WHOLE_ONLY, "probe": PREVIEW_ONCE}
+    if any(path.is_symlink() for path in flags.values()):
+        raise ValueError("Unexpected link in settings")
+    if mode in flags:
+        flags[mode].touch(mode=0o600)
+    for key, path in flags.items():
+        if key != mode:
+            path.unlink(missing_ok=True)
 
 
 def open_practice(_sender):
@@ -193,7 +220,15 @@ class MenuBar(NSObject):
         self.use_digits.setToolTip_("转换明确的编号、数值和百分比，保留前导零。取消勾选可保留识别器原来的写法。")
         self.clean_pauses = add("清理口头停顿和重复起头", action=lambda _:self.switch(KEEP_FILLERS))
         self.words = add("编辑热词…","character.book.closed",lambda _:o.terms())
-        self.whole = add("整段识别（关闭实时预览）",action=lambda _: self.switch(WHOLE_ONLY))
+        self.preview_row = add("录音预览", "waveform")
+        sub = A.NSMenu.alloc().initWithTitle_("录音预览")
+        sub.setAutoenablesItems_(False)
+        self.preview_row.setSubmenu_(sub)
+        self.preview_items = {}
+        for mode, (title, detail) in PREVIEW_MODES.items():
+            choice = add(title, action=lambda _, m=mode: self.choose_preview(m), parent=sub)
+            choice.setToolTip_(detail)
+            self.preview_items[mode] = choice
         self.warm = add("模型常驻内存",action=lambda _: self.switch(KEEP_WARM))
         self.retention = add("录音保留 30 天，最多 1 GB",action=lambda _:self.switch(RETENTION))
         self.folder = add("打开录音文件夹", "folder", lambda _:A.NSWorkspace.sharedWorkspace().openFile_(str(AUDIO)))
@@ -203,6 +238,12 @@ class MenuBar(NSObject):
         sep()
         self.quit = add("退出听写","power",lambda _: A.NSApp.terminate_(None), key="q")
         self.sync()
+
+    @objc.python_method
+    def choose_preview(self, mode):
+        if not self.owner.stream:
+            save_preview_policy(mode)
+            self.sync()
 
     @objc.python_method
     def preview_draft(self, sender):
@@ -228,11 +269,15 @@ class MenuBar(NSObject):
         o = self.owner
         self.toggle.setTitle_(("结束录音" if o.stream else "开始录音") + "      ⌥⌘")
         self.cancel.setHidden_(not (o.stream or o.cancel_target()))
-        self.whole.setState_(int(WHOLE_ONLY.exists()))
+        supports_preview = o.choices[0] == QASR
+        mode = preview_policy() if supports_preview else "whole"
+        self.preview_row.setTitle_("录音预览    " + PREVIEW_MODES[mode][0])
+        self.preview_row.setEnabled_(bool(supports_preview and not o.stream))
+        for key, choice in self.preview_items.items():
+            choice.setState_(int(key == mode))
         self.use_context.setState_(int(not NO_CONTEXT.exists()))
         self.use_digits.setState_(int(not KEEP_NUMERALS.exists()))
         self.clean_pauses.setState_(int(not KEEP_FILLERS.exists()))
-        self.whole.setEnabled_(not o.stream)
         self.warm.setState_(int(KEEP_WARM.exists()))
         self.retention.setState_(int(RETENTION.exists()))
         self.access.setHidden_(bool(AX.AXIsProcessTrusted()))

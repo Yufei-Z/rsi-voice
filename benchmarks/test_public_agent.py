@@ -24,11 +24,11 @@ class PublicTrialTests(unittest.TestCase):
 
         for name, i in product(preview_cost.MODES, range(3)):
             self.assertEqual(sum(order[i] == name for order in preview_cost.ORDERS), 2)
-        original = voice.WHOLE_ONLY
+        original = voice.preview_policy
         with patch.object(Engine, "request", return_value="test"):
             with preview_cost.account("probe") as work:
-                self.assertFalse(voice.WHOLE_ONLY.exists())
-                stream = Stream(16000, QASR, [])
+                self.assertEqual(voice.preview_policy(), "probe")
+                stream = Stream(16000, QASR, [], mode=voice.preview_policy())
                 stream.append_pcm(b"\x40\x03" * 27200)
                 self.assertIsNotNone(stream.next_preview())
                 stream.busy = False
@@ -41,8 +41,8 @@ class PublicTrialTests(unittest.TestCase):
             self.assertEqual(work["calls"], 1)
             self.assertEqual(work["samples"], 8000)
             with preview_cost.account("whole"):
-                self.assertTrue(voice.WHOLE_ONLY.exists())
-        self.assertIs(original, voice.WHOLE_ONLY)
+                self.assertEqual(voice.preview_policy(), "whole")
+        self.assertIs(original, voice.preview_policy)
 
     def test_preview_summary_reports_only_aggregates(self):
         entry = self.fixture()[1]["trials"][0]

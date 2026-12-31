@@ -29,7 +29,6 @@ def account(mode):
     from inference import QASR, Engine
 
     original = Engine.request
-    get_preview = streaming.Stream.next_preview
     work = {"samples": 0, "calls": 0, "asr_ms": 0, "format_ms": 0}
 
     def request(engine, **payload):
@@ -51,21 +50,12 @@ def account(mode):
         work["asr_ms" if asr else "format_ms"] += 1000 * (time.monotonic() - start)
         return reply
 
-    def next_preview(stream):
-        # The single-probe experiment stops after the first non-silent
-        # window. It is a diagnostic condition, not an application preference.
-        if mode == "probe" and stream.probed:
-            return None
-        return get_preview(stream)
-
     if mode not in MODES:
         raise ValueError("Unknown preview policy")
     with (
         patch.object(Engine, "request", request),
-        patch.object(streaming.Stream, "next_preview", next_preview),
-        patch.object(voice, "WHOLE_ONLY") as whole,
+        patch.object(voice, "preview_policy", return_value=mode),
     ):
-        whole.exists.return_value = mode == "whole"
         yield work
 
 

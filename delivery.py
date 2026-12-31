@@ -118,7 +118,8 @@ def web_document(field):
 
 def editor(field):
     # Chrome exposes AXSelectedTextRange even on uneditable paragraphs.
-    if field is None or attr(field, "Subrole") == "AXSecureTextField":
+    if (field is None or attr(field, "Subrole") == "AXSecureTextField"
+            or attr(field, "ProtectedContent") or attr(field, "Enabled") is False):
         return None
     candidate = attr(field, "EditableAncestor") or field
     if (attr(candidate, "Subrole") == "AXSecureTextField" or attr(candidate, "ProtectedContent")
@@ -130,6 +131,39 @@ def editor(field):
         error, writable = AX.AXUIElementIsAttributeSettable(candidate, "AXSelectedText", None)
         if not error and writable:
             return candidate
+    return None
+
+
+CONTAINERS = ("AXWindow", "AXGroup", "AXWebArea", "AXScrollArea", "AXSplitGroup")
+
+
+def focused_descendant(root, pid, container, window):
+    """Reconcile system and application focus without searching for a likely editor."""
+    if not window or attr(root, "FocusedWindow") != window:
+        return None
+    field = attr(root, "FocusedUIElement")
+    if (field is None or field == container or owner(field) != pid
+            or attr(field, "Window") != window or not attr(field, "Focused")
+            or attr(field, "Subrole") == "AXSecureTextField"
+            or attr(field, "ProtectedContent") or attr(field, "Enabled") is False):
+        return None
+    # Only the focused control's own ancestors can corroborate the system
+    # container. A previous sibling, a different window or a popup cannot.
+    node = field
+    deadline = time.monotonic() + .05
+    for _ in range(48):
+        if time.monotonic() > deadline:
+            break
+        node = attr(node, "Parent")
+        if not node:
+            break
+        if node == container:
+            if (attr(root, "FocusedUIElement") == field and attr(field, "Focused")
+                    and attr(root, "FocusedWindow") == window):
+                return field
+            break
+        if node == window or attr(node, "Role") in ("AXWindow", "AXApplication"):
+            break
     return None
 
 
@@ -213,6 +247,7 @@ class Target:
     document: object = None
     window_id: int | None = None
     wechat_stamp: tuple | None = None
+    focus_source: str = "system"
 
     @property
     def has_destination(self):
@@ -240,16 +275,31 @@ class Target:
         # Query the window even on a cold AX tree. Chromium can publish the
         # focused window several run-loop turns before the editable element.
         window = attr(root, "FocusedWindow")
+        source = "system" if field is not None else "application"
         field = field or attr(root, "FocusedUIElement")
-        if field is None and pid == front and app.bundleIdentifier() in (
+        if field is not None and (owner(field) != pid or attr(field, "Subrole") == "AXSecureTextField"
+                                  or attr(field, "ProtectedContent")):
+            return None
+        # Some Electron windows initially expose a container even though
+        # the app-level focus already points to the actual text control.
+        generic = (not floating and pid == front and field is not None
+                   and attr(field, "Role") in CONTAINERS and attr(field, "Enabled") is not False
+                   and not attr(field, "EditableAncestor") and editor(field) is None)
+        if (field is None or (allow_web_context and generic)) and pid == front and app.bundleIdentifier() in (
                 "com.openai.codex", "com.google.Chrome", "com.microsoft.edgemac",
                 "company.thebrowser.Browser"):
             AX.AXUIElementSetAttributeValue(root, "AXManualAccessibility", True)
             AX.AXUIElementSetAttributeValue(root, "AXEnhancedUserInterface", True)
-            field = attr(root, "FocusedUIElement")
-        if field is not None and (owner(field) != pid or attr(field, "Subrole") == "AXSecureTextField"):
-            return None
+            if field is None:
+                field = attr(root, "FocusedUIElement")
+                if field is not None and (owner(field) != pid or attr(field,"Subrole") == "AXSecureTextField"
+                                          or attr(field,"ProtectedContent")):
+                    return None
         window = attr(field, "Window") or window
+        if generic:
+            alternative = focused_descendant(root, pid, field, window)
+            if alternative is not None:
+                field, source = alternative, "confirmed-descendant"
         # WeChat 4 renders its chat composer itself. macOS often exposes the
         # window and Paste command, but no focused text element at all.
         if (not floating and pid == front and app.bundleIdentifier() == "com.tencent.xinWeChat"
@@ -264,7 +314,9 @@ class Target:
             if allow_web_context and not floating and pid == front:
                 wid = front_window_id(pid) if not window else None
                 if window or wid:
-                    return cls(pid, window, None, attr(window, "Title"), "waiting", window_id=wid)
+                    reason = "no-window" if not window else "no-field" if field is None else "not-focused"
+                    return cls(pid, window, None, attr(window, "Title"), "waiting", window_id=wid,
+                               focus_source=reason)
             return None
         if floating and not (attr(root,"Frontmost") and attr(field,"Focused")
                              and same_bounds(window,bounds)):
@@ -276,10 +328,12 @@ class Target:
             if not allow_web_context or panel:
                 return None
             if not document:
-                return cls(pid, window, None, attr(window, "Title"), "waiting")
+                return cls(pid, window, None, attr(window, "Title"), "waiting", focus_source="not-editable")
+            source = "web-document"
         elif owner(edit) != pid:
             return None
-        return cls(pid, window, edit, attr(window, "Title"), attr(edit,"Role"), panel, document)
+        return cls(pid, window, edit, attr(window, "Title"), attr(edit,"Role"), panel, document,
+                   focus_source=source)
 
     def same_page(self, current):
         return bool(current and not self.panel and not current.panel and self.pid == current.pid

@@ -18,7 +18,7 @@ import ApplicationServices as AX
 from Foundation import NSObject
 import numpy as np
 from opencc import OpenCC
-from menu import MenuBar, WHOLE_ONLY, KEEP_WARM, RETENTION, STATE, NO_CONTEXT, KEEP_FILLERS, maintain_audio
+from menu import MenuBar, preview_policy, KEEP_WARM, RETENTION, STATE, NO_CONTEXT, KEEP_FILLERS, maintain_audio
 from menu import NO_FEEDBACK, NO_LEARNING, KEEP_NUMERALS
 from feedback import journal_text, pending_files, read_pending, pending_path, prune_pending
 from feedback_report import PAGE, review_queue
@@ -756,8 +756,8 @@ class Voice:
         target = self.recording_target
         ok = bool(target and (target.matches(current) or target.accepts_editor(current)))
         if ok != self.focus_ok:
-            logging.info("Focus ready=%s pid=%s role=%s", ok, current.pid if current else None,
-                         current.role if current else None)
+            logging.info("Focus ready=%s pid=%s role=%s source=%s", ok, current.pid if current else None,
+                         current.role if current else None, current.focus_source if current else None)
         self.focus_ok = ok
 
     def toggle(self, _, *, interrupted=None):
@@ -781,8 +781,9 @@ class Voice:
                 self.anchor = None if self.started_in_history else recovery_anchor()
                 self.record_choices = tuple(self.choices)
                 self.level = 0
-                self.live = Stream(16000, self.record_choices[0], live_vocabulary())
-                self.use_preview = self.live.model == QASR and not WHOLE_ONLY.exists()
+                mode = preview_policy() if self.record_choices[0] == QASR else "whole"
+                self.live = Stream(16000, self.record_choices[0], live_vocabulary(), mode=mode)
+                self.use_preview = mode != "whole"
                 self.sync_escape()
                 self.started_clock = time.monotonic()
                 self.first_preview = False
@@ -794,9 +795,9 @@ class Voice:
                 self.next_focus_check = time.monotonic() + .12
                 target = self.recording_target
                 self.focus_ok = bool(target and target.has_destination)
-                logging.info("Recording focus pid=%s role=%s trusted=%s anchor=%s",
+                logging.info("Recording focus pid=%s role=%s trusted=%s anchor=%s source=%s",
                              target.pid if target else None, target.role if target else None,
-                             AX.AXIsProcessTrusted(), self.anchor)
+                             AX.AXIsProcessTrusted(), self.anchor, target.focus_source if target else None)
             else:
                 stopped_at = time.monotonic()
                 ready = self.stream.first_input
@@ -1021,6 +1022,9 @@ class Voice:
                     line = "整段识别 · 结束后出字"
                 elif self.pending:
                     line = "正在处理上一条，录音继续中"
+                elif live.mode == "probe" and live.probed and not live.busy:
+                    line = (line[-64:] + "  ·  仅预览一次" if line else
+                            "预览未出字，仍在录音，结束后重试")
                 elif not line:
                     line = ("未检测到声音，请检查麦克风" if duration >= 2 and
                             max(live.levels, default=0) < 60 else

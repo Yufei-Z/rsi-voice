@@ -1,5 +1,7 @@
 """Regression coverage for live decoding and focus recovery. No system clipboard use."""
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 import numpy as np
@@ -9,12 +11,73 @@ from delivery import Target, recover_target
 from streaming import FRAME, Stream, stitch
 
 
+class PreviewPolicy(unittest.TestCase):
+    def test_persistent_choice_and_legacy_state(self):
+        import menu
+
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        whole, probe = root / "whole-only", root / "preview-once"
+        with patch.object(menu, "WHOLE_ONLY", whole), patch.object(menu, "PREVIEW_ONCE", probe):
+            self.assertEqual(menu.preview_policy(), "rolling")
+            whole.touch()
+            self.assertEqual(menu.preview_policy(), "whole")
+            for mode in ("probe", "whole", "rolling", "probe", "rolling"):
+                menu.save_preview_policy(mode)
+                self.assertEqual(menu.preview_policy(), mode)
+                self.assertEqual(whole.exists(), mode == "whole")
+                self.assertEqual(probe.exists(), mode == "probe")
+            with self.assertRaises(ValueError):
+                menu.save_preview_policy("other")
+            probe.symlink_to(root / "never-touch")
+            with self.assertRaises(ValueError):
+                menu.save_preview_policy("probe")
+            self.assertFalse((root / "never-touch").exists())
+
+
 class Segments(unittest.TestCase):
     def setUp(self):
         self.s = Stream(16000, 'asr', [])
 
     def add(self, count, value=1800):
         self.s.append_pcm(np.full(count*FRAME, value, dtype='<i2').tobytes())
+
+    def test_single_probe_after_silence_never_seals_audio(self):
+        for text in ("第一段", "", None):
+            self.s = Stream(16000, "asr", [], mode="probe")
+            self.add(115, 0)
+            self.assertIsNone(self.s.next_preview())
+            self.add(100)
+            part = self.s.next_preview()
+            self.assertIsNotNone(part)
+            self.assertFalse(part.seal)
+            self.s.accept(part, text)
+            self.add(680)
+            self.add(30, 0)
+            self.add(145)
+            self.add(20, 0)
+            self.assertIsNone(self.s.next_preview())
+            self.assertEqual(self.s.offset, 0)
+            self.assertIsNone(self.s.finish(None))
+            self.assertEqual(self.s.preview_text, text or "")
+
+    def test_delayed_first_probe_and_whole_mode(self):
+        for mode in ("probe", "whole"):
+            self.s = Stream(16000, "asr", [], mode=mode)
+            self.add(680)
+            self.add(30, 0)
+            self.add(145)
+            self.add(20, 0)
+            part = self.s.next_preview()
+            if mode == "whole":
+                self.assertIsNone(part)
+            else:
+                self.assertFalse(part.seal)
+                self.s.accept(part, "预览")
+                self.assertTrue(self.s.probed)
+            self.assertEqual(self.s.offset, 0)
+            self.assertIsNone(self.s.finish(None))
+        with self.assertRaises(ValueError):
+            Stream(16000, "asr", [], mode="other")
 
     def test_preview_is_replaced_not_appended(self):
         self.add(79)
