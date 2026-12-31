@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+import unicodedata
 from collections import Counter, defaultdict
 from difflib import SequenceMatcher
 from pathlib import Path
@@ -79,11 +81,73 @@ def locate(candidate, old, new, opcode, width=4):
     return "匹配修改后" if now else "匹配原稿"
 
 
-def review(rows, generate, *, confirmed):
+def locate_content(candidate, old, new, opcode):
+    """Secondary evidence only. Ignore surrounding spacing and phrase punctuation.
+
+    Keep case, digits, decimal points, signs and code characters. Drop changes
+    that only adjust typography, since the relaxed test cannot distinguish them.
+    """
+
+    def compact(value):
+        folded = unicodedata.normalize("NFKC", value)
+        return re.sub(r"[\s。，,、;:!?]|(?<![0-9A-Za-z])\.(?![0-9A-Za-z])", "", folded)
+
+    def spans(value, start, end):
+        left, edit, right = (
+            compact(s) for s in (value[:start], value[start:end], value[end:])
+        )
+        if left + edit + right != compact(value):
+            return None
+        return left + edit + right, len(left), len(left) + len(edit), edit
+
+    kind, a, b, i, j = opcode
+    orig, target = spans(old, a, b), spans(new, i, j)
+    if orig is None or target is None or orig[3] == target[3]:
+        return None
+    return locate(
+        compact(candidate),
+        orig[0],
+        target[0],
+        (kind, orig[1], orig[2], target[1], target[2]),
+    )
+
+
+def paired_evidence(baseline, candidate):
+    """Compare the exact same edits. Unlocatable changes are not wins or losses."""
+    report = {}
+    for i, label in enumerate(("原样匹配", "忽略周围空白和句读")):
+        counts = Counter()
+        for a, b in zip(baseline, candidate, strict=True):
+            left, right = a[i], b[i]
+            if (left is None) != (right is None):
+                raise ValueError("Mismatched edit eligibility")
+            if left is None:
+                continue
+            counts["总修改"] += 1
+            if left == right == "无法定位":
+                counts["都无法定位"] += 1
+            elif left == "无法定位":
+                counts["仅候选可定位"] += 1
+            elif right == "无法定位":
+                counts["仅基线可定位"] += 1
+            else:
+                counts["共同可定位"] += 1
+                if left == right:
+                    counts["同为改稿" if left == "匹配修改后" else "同为原稿"] += 1
+                else:
+                    counts[
+                        "仅候选匹配改稿" if right == "匹配修改后" else "仅基线匹配改稿"
+                    ] += 1
+        report[label] = dict(counts)
+    return report
+
+
+def review(rows, generate, *, confirmed, evidence=None):
     from benchmarks.score import distance, normalize
 
     count = Counter()
     found = defaultdict(Counter)
+    secondary = defaultdict(Counter)
     rejected = 0
     for raw, before, after, tags in rows:
         if any(
@@ -142,11 +206,17 @@ def review(rows, generate, *, confirmed):
                 verdict = locate(candidate, before, after, edit)
                 found[tag][verdict] += 1
                 count[verdict] += 1
+                relaxed = locate_content(candidate, before, after, edit)
+                if relaxed:
+                    secondary[tag][relaxed] += 1
+                if evidence is not None:
+                    evidence.append((verdict, relaxed))
     return {
         "来源": "已确认整段" if confirmed else "待确认局部差异，不能据此推断准确率",
         "跳过空白、敏感或过长文本": rejected,
         "合计": dict(count),
         "按初判分组": dict(found),
+        "忽略周围空白和句读的正文证据": dict(secondary),
     }
 
 

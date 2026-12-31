@@ -1,0 +1,434 @@
+{
+  "suite": "yipai-1",
+  "sha256": "e1494ceb43d245e3d0e23bf019e400b9c1030524a3935a5bd756fdf2fbc90b1f",
+  "systems": {
+    "qwen": {
+      "all": {
+        "n": 30,
+        "landed": 30,
+        "intact": 30,
+        "content": 24,
+        "exact": 19,
+        "surface": 21,
+        "duplicate_end": 0,
+        "edits": 55,
+        "characters": 305,
+        "edit_pct": 18.03,
+        "min_correlation": 1.0,
+        "paste_ms": {
+          "n": 30,
+          "p50": 320.0,
+          "p95": 387.9
+        },
+        "first_preview_ms": {
+          "n": 25,
+          "p50": 1851.6,
+          "p95": 1882.6
+        },
+        "verify_ms": {
+          "n": 30,
+          "p50": 366.0,
+          "p95": 436.7
+        },
+        "ready_ms": {
+          "n": 30,
+          "p50": 82.5,
+          "p95": 92.9
+        },
+        "clipboard_restored": 30,
+        "single_event": 30,
+        "matched_readback": 30,
+        "fallback": 0
+      },
+      "groups": {
+        "数字": {
+          "n": 6,
+          "landed": 6,
+          "intact": 6,
+          "content": 6,
+          "exact": 5,
+          "surface": 5,
+          "duplicate_end": 0,
+          "edits": 1,
+          "characters": 70,
+          "edit_pct": 1.43,
+          "min_correlation": 1.0,
+          "paste_ms": {
+            "n": 6,
+            "p50": 321.1,
+            "p95": 381.8
+          },
+          "first_preview_ms": {
+            "n": 5,
+            "p50": 1845.0,
+            "p95": 1945.8
+          },
+          "verify_ms": {
+            "n": 6,
+            "p50": 372.1,
+            "p95": 428.1
+          },
+          "ready_ms": {
+            "n": 6,
+            "p50": 80.9,
+            "p95": 83.0
+          },
+          "clipboard_restored": 6,
+          "single_event": 6,
+          "matched_readback": 6,
+          "fallback": 0
+        },
+        "插入": {
+          "n": 6,
+          "landed": 6,
+          "intact": 6,
+          "content": 6,
+          "exact": 6,
+          "surface": 6,
+          "duplicate_end": 0,
+          "edits": 0,
+          "characters": 29,
+          "edit_pct": 0.0,
+          "min_correlation": 1.0,
+          "paste_ms": {
+            "n": 6,
+            "p50": 280.1,
+            "p95": 319.1
+          },
+          "first_preview_ms": {
+            "n": 2,
+            "p50": 1850.5,
+            "p95": 1857.7
+          },
+          "verify_ms": {
+            "n": 6,
+            "p50": 326.1,
+            "p95": 370.1
+          },
+          "ready_ms": {
+            "n": 6,
+            "p50": 82.9,
+            "p95": 92.1
+          },
+          "clipboard_restored": 6,
+          "single_event": 6,
+          "matched_readback": 6,
+          "fallback": 0
+        },
+        "原意": {
+          "n": 6,
+          "landed": 6,
+          "intact": 6,
+          "content": 6,
+          "exact": 4,
+          "surface": 4,
+          "duplicate_end": 0,
+          "edits": 2,
+          "characters": 68,
+          "edit_pct": 2.94,
+          "min_correlation": 1.0,
+          "paste_ms": {
+            "n": 6,
+            "p50": 279.2,
+            "p95": 330.9
+          },
+          "first_preview_ms": {
+            "n": 6,
+            "p50": 1854.9,
+            "p95": 1870.8
+          },
+          "verify_ms": {
+            "n": 6,
+            "p50": 327.9,
+            "p95": 377.3
+          },
+          "ready_ms": {
+            "n": 6,
+            "p50": 83.4,
+            "p95": 96.3
+          },
+          "clipboard_restored": 6,
+          "single_event": 6,
+          "matched_readback": 6,
+          "fallback": 0
+        },
+        "技术": {
+          "n": 6,
+          "landed": 6,
+          "intact": 6,
+          "content": 6,
+          "exact": 4,
+          "surface": 6,
+          "duplicate_end": 0,
+          "edits": 0,
+          "characters": 89,
+          "edit_pct": 0.0,
+          "min_correlation": 1.0,
+          "paste_ms": {
+            "n": 6,
+            "p50": 300.8,
+            "p95": 351.7
+          },
+          "first_preview_ms": {
+            "n": 6,
+            "p50": 1862.7,
+            "p95": 1878.4
+          },
+          "verify_ms": {
+            "n": 6,
+            "p50": 347.2,
+            "p95": 401.9
+          },
+          "ready_ms": {
+            "n": 6,
+            "p50": 82.0,
+            "p95": 91.0
+          },
+          "clipboard_restored": 6,
+          "single_event": 6,
+          "matched_readback": 6,
+          "fallback": 0
+        },
+        "改口": {
+          "n": 6,
+          "landed": 6,
+          "intact": 6,
+          "content": 0,
+          "exact": 0,
+          "surface": 0,
+          "duplicate_end": 0,
+          "edits": 52,
+          "characters": 49,
+          "edit_pct": 106.12,
+          "min_correlation": 1.0,
+          "paste_ms": {
+            "n": 6,
+            "p50": 373.8,
+            "p95": 485.2
+          },
+          "first_preview_ms": {
+            "n": 6,
+            "p50": 1845.8,
+            "p95": 1875.0
+          },
+          "verify_ms": {
+            "n": 6,
+            "p50": 418.0,
+            "p95": 534.2
+          },
+          "ready_ms": {
+            "n": 6,
+            "p50": 83.0,
+            "p95": 88.3
+          },
+          "clipboard_restored": 6,
+          "single_event": 6,
+          "matched_readback": 6,
+          "fallback": 0
+        }
+      }
+    },
+    "whisper": {
+      "all": {
+        "n": 30,
+        "landed": 30,
+        "intact": 30,
+        "content": 22,
+        "exact": 15,
+        "surface": 18,
+        "duplicate_end": 0,
+        "edits": 55,
+        "characters": 305,
+        "edit_pct": 18.03,
+        "min_correlation": 1.0,
+        "paste_ms": {
+          "n": 30,
+          "p50": 764.8,
+          "p95": 1642.3
+        },
+        "verify_ms": {
+          "n": 30,
+          "p50": 813.5,
+          "p95": 1689.7
+        },
+        "ready_ms": {
+          "n": 30,
+          "p50": 84.5,
+          "p95": 99.8
+        },
+        "clipboard_restored": 30,
+        "single_event": 30,
+        "matched_readback": 30,
+        "fallback": 0
+      },
+      "groups": {
+        "数字": {
+          "n": 6,
+          "landed": 6,
+          "intact": 6,
+          "content": 6,
+          "exact": 4,
+          "surface": 4,
+          "duplicate_end": 0,
+          "edits": 3,
+          "characters": 70,
+          "edit_pct": 4.29,
+          "min_correlation": 1.0,
+          "paste_ms": {
+            "n": 6,
+            "p50": 763.0,
+            "p95": 789.1
+          },
+          "verify_ms": {
+            "n": 6,
+            "p50": 811.8,
+            "p95": 834.8
+          },
+          "ready_ms": {
+            "n": 6,
+            "p50": 86.0,
+            "p95": 102.8
+          },
+          "clipboard_restored": 6,
+          "single_event": 6,
+          "matched_readback": 6,
+          "fallback": 0
+        },
+        "插入": {
+          "n": 6,
+          "landed": 6,
+          "intact": 6,
+          "content": 5,
+          "exact": 5,
+          "surface": 5,
+          "duplicate_end": 0,
+          "edits": 1,
+          "characters": 29,
+          "edit_pct": 3.45,
+          "min_correlation": 1.0,
+          "paste_ms": {
+            "n": 6,
+            "p50": 752.8,
+            "p95": 779.2
+          },
+          "verify_ms": {
+            "n": 6,
+            "p50": 799.5,
+            "p95": 830.0
+          },
+          "ready_ms": {
+            "n": 6,
+            "p50": 87.7,
+            "p95": 95.5
+          },
+          "clipboard_restored": 6,
+          "single_event": 6,
+          "matched_readback": 6,
+          "fallback": 0
+        },
+        "原意": {
+          "n": 6,
+          "landed": 6,
+          "intact": 6,
+          "content": 6,
+          "exact": 4,
+          "surface": 4,
+          "duplicate_end": 0,
+          "edits": 2,
+          "characters": 68,
+          "edit_pct": 2.94,
+          "min_correlation": 1.0,
+          "paste_ms": {
+            "n": 6,
+            "p50": 755.6,
+            "p95": 822.2
+          },
+          "verify_ms": {
+            "n": 6,
+            "p50": 802.6,
+            "p95": 868.6
+          },
+          "ready_ms": {
+            "n": 6,
+            "p50": 80.6,
+            "p95": 91.0
+          },
+          "clipboard_restored": 6,
+          "single_event": 6,
+          "matched_readback": 6,
+          "fallback": 0
+        },
+        "技术": {
+          "n": 6,
+          "landed": 6,
+          "intact": 6,
+          "content": 5,
+          "exact": 2,
+          "surface": 5,
+          "duplicate_end": 0,
+          "edits": 1,
+          "characters": 89,
+          "edit_pct": 1.12,
+          "min_correlation": 1.0,
+          "paste_ms": {
+            "n": 6,
+            "p50": 960.1,
+            "p95": 3139.9
+          },
+          "verify_ms": {
+            "n": 6,
+            "p50": 1010.8,
+            "p95": 3190.6
+          },
+          "ready_ms": {
+            "n": 6,
+            "p50": 81.2,
+            "p95": 99.2
+          },
+          "clipboard_restored": 6,
+          "single_event": 6,
+          "matched_readback": 6,
+          "fallback": 0
+        },
+        "改口": {
+          "n": 6,
+          "landed": 6,
+          "intact": 6,
+          "content": 0,
+          "exact": 0,
+          "surface": 0,
+          "duplicate_end": 0,
+          "edits": 48,
+          "characters": 49,
+          "edit_pct": 97.96,
+          "min_correlation": 1.0,
+          "paste_ms": {
+            "n": 6,
+            "p50": 1114.8,
+            "p95": 1207.8
+          },
+          "verify_ms": {
+            "n": 6,
+            "p50": 1162.7,
+            "p95": 1251.9
+          },
+          "ready_ms": {
+            "n": 6,
+            "p50": 85.7,
+            "p95": 91.3
+          },
+          "clipboard_restored": 6,
+          "single_event": 6,
+          "matched_readback": 6,
+          "fallback": 0
+        }
+      },
+      "paired_edits_vs_qwen": {
+        "qwen_fewer": 5,
+        "equal": 21,
+        "other_fewer": 4
+      }
+    }
+  },
+  "transport": "blackhole-cocoa"
+}

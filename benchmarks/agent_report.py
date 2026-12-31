@@ -32,7 +32,7 @@ FLAGS = (
 TIMES = ("paste_ms", "verify_ms", "first_preview_ms")
 
 
-def safe_trial(row):
+def safe_trial(row, *, loop=False):
     """Never forward arbitrary keys, text, or per-record metadata to a public report."""
     t = {"id": row["id"]}
     for name in FLAGS:
@@ -46,6 +46,13 @@ def safe_trial(row):
         ):
             raise ValueError("Unexpected time")
         t[name] = value
+    if loop:
+        corr, ready = row.get("loop_correlation"), row.get("ready_ms")
+        if not (type(corr) in (float, int) and 0.98 <= corr <= 1):
+            raise ValueError("Loopback audio did not match")
+        if not (type(ready) in (float, int) and 0 <= ready < 5000):
+            raise ValueError("Invalid loopback startup")
+        t.update(loop_correlation=corr, ready_ms=ready)
     for name in ("edits", "characters"):
         if type(row[name]) is not int or not 0 <= row[name] <= 8192:
             raise ValueError("Invalid edit counts")
@@ -72,13 +79,20 @@ def compare(runs):
             or d["system"] != ("qwen" if name == "before" else name)
         ):
             raise ValueError("Mixed protocol or wrong system")
-        if d["transport"] not in ("isolated-ax", "direct-cocoa") or transport not in (
+        if d["transport"] not in (
+            "isolated-ax",
+            "direct-cocoa",
+            "blackhole-cocoa",
+            "blackhole-ax",
+        ) or transport not in (
             None,
             d["transport"],
         ):
             raise ValueError("Different editor protocols")
         output["transport"] = transport = d["transport"]
-        rows = [safe_trial(x) for x in d["trials"]]
+        rows = [
+            safe_trial(x, loop=transport.startswith("blackhole-")) for x in d["trials"]
+        ]
         if any(x["fallback"] for x in rows):
             raise ValueError("A model fell back. Retain that run separately.")
         output["systems"][name] = aggregate(rows)

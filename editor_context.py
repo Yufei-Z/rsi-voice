@@ -75,7 +75,42 @@ def from_value(value, selection, *, expected_size=None):
         return None
 
 
-def _around(field, selection, both):
+def _unknown_tail(field, start, deadline):
+    # Some web controls publish ranges but omit AXNumberOfCharacters. Bound
+    # both the time and the amount requested. Never fall back to AXValue on
+    # an unbounded document. Some editors clamp at EOF, others reject a long
+    # request. A successful exact read also checks a short/clamped response.
+    short = None
+    for count in (CONTEXT_LIMIT, 32, 8, 1):
+        if time.monotonic() >= deadline:
+            break
+        span = AX.AXValueCreate(AX.kAXValueCFRangeType, (start, count))
+        error, value = AX.AXUIElementCopyParameterizedAttributeValue(
+            field, "AXStringForRange", span, None
+        )
+        if error in (
+            AX.kAXErrorCannotComplete,
+            AX.kAXErrorAttributeUnsupported,
+            AX.kAXErrorParameterizedAttributeUnsupported,
+        ):
+            break
+        if error or not isinstance(value, str):
+            continue
+        raw = value.encode("utf-16-le", "surrogatepass")
+        if not raw or len(raw) > 2 * count:
+            break
+        if len(raw) < 2 * count:
+            short = raw
+            if not start:
+                return _edge(raw, False, CONTEXT_LIMIT)
+            continue
+        if short and short.startswith(raw):
+            return _edge(short, False, CONTEXT_LIMIT)
+        return _edge(raw, False, CONTEXT_LIMIT)
+    return ""
+
+
+def _around(field, selection, both, deadline=float("inf")):
     pos, length = selection
     end = pos + length
     size = attr(field, "NumberOfCharacters")
@@ -88,12 +123,7 @@ def _around(field, selection, both):
         if size is not None:
             right = _range(field, end, min(size - end, CONTEXT_LIMIT * 2), False)
         else:
-            # A few editors expose ranges but no total size. A one-character
-            # probe still tells us whether the next character is punctuation.
-            try:
-                right = _range(field, end, 1, False) or ""
-            except UnicodeError:
-                right = ""
+            right = _unknown_tail(field, end, deadline)
     if left is None or right is None:
         if size is not None and size <= 8192:
             value = from_value(attr(field, "Value"), selection, expected_size=size)
@@ -129,7 +159,7 @@ def _read(target, stamp, deadline, *, both=False):
                 or time.monotonic() >= deadline
             ):
                 return empty
-            context = _around(field, selection, both)
+            context = _around(field, selection, both, deadline)
             if (
                 context
                 and _selection(field) == selection

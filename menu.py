@@ -155,6 +155,10 @@ class MenuBar(NSObject):
         self.practice.setToolTip_("打开本地合成示范。练习页不会自动读取你的日志，也不会打开麦克风。")
         add("输入法对测 · 30 题…", "waveform.and.magnifyingglass",
             lambda _:open_local_page(PRACTICE_PAGE.with_name("compare.html")), parent=submenu)
+        comparison = REPORTS / "个人评测" / "输入法对比.html"
+        if comparison.is_file() and not comparison.is_symlink():
+            add("查看输入法对比…", "chart.bar.doc.horizontal",
+                lambda _:open_local_page(comparison), parent=submenu)
         review = REPORTS / "个人评测" / "盲听标注.html"
         if review.is_file() and not review.is_symlink():
             add("个人盲听标注…", "headphones", lambda _:open_local_page(review), parent=submenu)

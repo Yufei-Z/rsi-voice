@@ -27,8 +27,16 @@ FLEURS 是多语言朗读语音基准，中文朗读不能覆盖日常口述里�
 | [旧版 Qwen](https://github.com/Yufei-Z/yipai-voice/tree/d0f3b23) | 18/30 | 9/30 | 7/30 | 8/8 | 285 / 402 ms |
 | 一拍 · Qwen | 24/30 | 21/30 | 18/30 | 0/8 | 284 / 398 ms |
 | 一拍 · Whisper | 22/30 | 17/30 | 14/30 | 0/8 | 767 / 1,202 ms |
+| Qwen · 受限改口 | 26/30 | 23/30 | 20/30 | 0/8 | 304 / 515 ms |
+| Whisper · 受限改口 | 22/30 | 17/30 | 14/30 | 0/8 | 774 / 1,864 ms |
+| Qwen · 全量改写 | 25/30 | 22/30 | 19/30 | 0/8 | 451 / 555 ms |
+| Whisper · 全量改写 | 23/30 | 14/30 | 12/30 | 0/8 | 958 / 1,012 ms |
 
 新版 Qwen 在 13 题中比旧版少改字，17 题持平，未发现退步。数字题有 6 题正文一致，其中一题缺了逗号。两套默认排版都保留了部分改口痕迹，6 题都未达到完整目标成稿。
+
+**为什么默认不做全量改写？** 对 Qwen 的识别稿，直接用 [Refiner](https://huggingface.co/Andrew0425/AgenticASR-Refiner) 改写整段，含标点编辑率从 18.36% 降到 3.93%，6 道改口题有 4 道完全符合目标。但它把第 3、4 道数字题里的 `1325` 和 `2060` 分别改成了 `1250` 和 `2600`，还把最后一题的“明天下午开会”缩成了“明天开会”。平均要改的字少了，具体哪几个字被改了仍然重要。
+
+**受限改口怎样取舍？** 本机先寻找唯一明确的短句改口，只允许删除作废片段。只有模型也给出同一结果才采纳。涉及数字、否定、方向词或多个候选时保留原稿。这次 Qwen 有 2 题采纳，28 题与默认版编辑数相同。第 1 次实际触发含延迟加载，共 2,258 ms，第 2 次为 463 ms。表格中的预热使用首题，不能保证所有可选分支已经加载。以上实验都使用单次成稿整理，未复现论文的整套在线流式系统。
 
 - **落位** 要求出现新文字、原左右文字完整保留、选中的旧词移除。原有正文被改坏或未上屏按整条缺失算编辑数。未上屏也计入总题数。延迟只统计落位成功项，从用户停录到文本框接收写入。`verify_ms` 另含读回及剪贴板恢复。
 - **正文一致** 对插入段做 NFKC，去掉空格、符号和标点，大小写敏感。**含标点一致** 保留标点和符号，仅做 NFKC 与空白归一。**逐字一致** 检查整个原始输入框，包括原来的空格。编辑数用含标点口径。小数点、百分号和问号等问题要看后两项。
@@ -37,12 +45,37 @@ FLEURS 是多语言朗读语音基准，中文朗读不能覆盖日常口述里�
 ```bash
 .venv/bin/python -m benchmarks.agent --offscreen --system qwen --out /tmp/qwen.json
 .venv/bin/python -m benchmarks.agent --offscreen --system whisper --out /tmp/whisper.json
+.venv/bin/python -m benchmarks.refiner --fetch
+for mode in qwen-refiner whisper-refiner qwen-full whisper-full; do
+  .venv/bin/python -m benchmarks.agent --offscreen --system "$mode" --out "/tmp/$mode.json"
+done
 .venv/bin/python -m benchmarks.agent_report /tmp --out /tmp/agent-summary.json
 ```
 
 去掉 `--offscreen` 可在已解锁、允许辅助功能的 Mac 上通过真实 AX 范围读取和定向按键，写到独立测试进程的隐藏 NSTextView。目标仍固定，测试只使用命名剪贴板。指定 `--only b04 c02` 可复现选区和下文。`--fast` 只适合排错。汇总程序拒绝混用传输路径、缺题、重复题和未预热的结果。复现旧版时把 `agent.py`、`tasks.py`、`tasks.json`、`native_field.py`、`offscreen.py`、`metric.py` 和 `docs/compare.html` 按相对路径放进旧版本副本，使用同一组依赖和模型。
 
 页面模板是 [compare.html](compare.html)。`.venv/bin/python -m benchmarks.pack` 从公开页面中重用已经核对过的 30 段合成音。`.venv-mlx/bin/python practice/tts.py 新目录 --tasks` 可另外合成，音频会随环境有差异。音轨或题目有变化需重新审核、换版本及摘要，不能混合计分。
+
+### 可选的虚拟麦克风测试
+
+如果已经安装 48 kHz 的 BlackHole 2ch，保持系统输入和输出指向其他设备，并确保没有其他应用向这个回环播放音频。在终端运行以下命令会实际经过 CoreAudio 和应用的录音子进程。测试不会改变系统默认设备、激活其他输入法或打开物理麦克风。
+
+```bash
+run_dir="$(mktemp -d)"
+for mode in qwen whisper; do
+  .venv/bin/python -m benchmarks.agent --blackhole --offscreen --system "$mode" --out "$run_dir/$mode.json"
+done
+.venv/bin/python -m benchmarks.agent_report "$run_dir" --out "$run_dir/summary.json"
+```
+
+只允许内置合成音按原速播放。每题开头留 160 ms，结尾留 310 ms，再发出停录动作。逐题对齐采集到的波形和参考音，归一化互相关低于 0.98 时拒绝这轮结果。仍采用独立输入框，停录前留白、录音就绪耗时、快捷键触发时间都不包含在停录到写入的时间里。结果需和直接送 PCM、前台应用实测分开报告。
+
+| [实测汇总](results/loopback.json) | 落位 | 正文一致 | 含标点一致 | 逐字一致 | 录音就绪 P50 | 停录到写入 P50 / P95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 一拍 · Qwen | 30/30 | 24 | 21 | 19 | 83 ms | 320 / 388 ms |
+| 一拍 · Whisper | 30/30 | 22 | 18 | 15 | 85 ms | 765 / 1,642 ms |
+
+两组都恢复了全部 30 次测试剪贴板，8 处已有标点均未重复。两组与参考稿的含标点编辑数恰好都是 55，逐题比较，Qwen 有 5 题编辑数较少、21 题持平、4 题较多。首轮调试发现播放与预览共用解释器会偶发断音，正式结果将两者分进程运行，60 次录音均通过波形校验。应用外部的输入框焦点和授权问题仍需前台验证。
 
 ## 两条音轨就能试的对照
 
@@ -133,10 +166,12 @@ uv pip install --python .venv/bin/python -r requirements-benchmarks.txt
 
 .venv/bin/python -m benchmarks.evaluate fleurs
 .venv/bin/python -m benchmarks.score fleurs --out ~/.cache/self-harness/benchmarks/fleurs-summary.json
+.venv/bin/python -m benchmarks.checks fleurs --out ~/.cache/self-harness/benchmarks/number-check.json
 
 .venv/bin/python -m benchmarks.evaluate aasr
 .venv-mlx/bin/python -m benchmarks.refiner
 .venv/bin/python -m benchmarks.score aasr --refiner --out ~/.cache/self-harness/benchmarks/aasr-summary.json
+.venv-mlx/bin/python -m benchmarks.checks aasr --out ~/.cache/self-harness/benchmarks/cleanup-check.json
 ```
 
 仅对比基础模型时，跳过包含 refiner 的命令，改用 `.venv/bin/python -m benchmarks.score aasr`。评测可用 `--limit 5 --out /tmp/quick-test.jsonl` 做小样本冒烟测试。正式评分会拒绝缺项、重复或代码摘要不符的结果。完整回放支持中断后用原命令继续。若修改了推理代码，请统一指定新的 `--cache` 目录。运行中可用 `--pause-file` 指定一个文件路径，创建此文件会在两次推理之间暂停，移除后继续。
@@ -172,5 +207,7 @@ uv pip install --python .venv/bin/python -r requirements-benchmarks.txt
 2. 打开页面先听后写，不展示历史识别稿。选「跳过」可排除听不清、敏感或强依赖上下文的内容。可分次导出、导入继续。导出文件含你填写的私人文字，应保留在本机。页面只引用原录音，不额外复制或延长保留期。
 3. 第三条命令对有答案的相同录音做配对回放。展示已标注、跳过及未处理数量，统计成稿差异，拒绝音频或旧稿发生变化的样本。评分只反映已标注段，缺失不能算对。对照组是当时保存的版本，回放组不复现现场光标或过往所有设置。加 `--refiner` 可对比已安装的受限整理。
 4. 第二条命令需要两个识别器和评测依赖。它会排除盲听清单，重放其余待确认的局部修改，按原稿、改稿、无法定位三种证据分组。`--refiner` 可额外比较完全改写与受限改口。局部改动可以帮助确定改进方向，不能等同于用户认可的整段参考稿。保留的手工术语样本只按标注词评分，结果不自动发布或写回训练。
+
+同一处修改在两个输出里都能唯一定位，才比较哪边匹配改稿。报告另列只有一边能定位、两边都无法定位的次数。辅助口径忽略周围的空白和句读，排除只涉及排版的修改，保留大小写及数字差异。两种口径单独看，不能相加。配对可以减少定位覆盖率带来的误导，但仍无法消除“用户只改了部分内容”的选择偏差。
 
 公开评测只收录固定合成音和汇总数。个人录音、清单、私人标注与回放结果均在仓库外。

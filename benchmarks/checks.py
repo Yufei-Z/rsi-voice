@@ -54,12 +54,19 @@ def number_check(references, raw):
     }
 
 
+DAYPARTS = re.compile(r"凌晨|清晨|早上|上午|中午|下午|傍晚|晚上|午夜|半夜")
+
+
+def signals(text):
+    return (*risks(text), DAYPARTS.findall(text))
+
+
 def critical_counts(targets, baseline, model):
     # Literal signal matches, never a claim to infer the speaker's intention.
-    out = {key: Counter() for key in ("direction", "negation", "numbers")}
+    out = {key: Counter() for key in ("direction", "negation", "numbers", "daypart")}
     for target, old, new in zip(targets, baseline, model, strict=True):
         for name, ref, a, b in zip(
-            out, risks(target), risks(old), risks(new), strict=True
+            out, signals(target), signals(old), signals(new), strict=True
         ):
             if not (ref or a or b):
                 continue
@@ -69,6 +76,14 @@ def critical_counts(targets, baseline, model):
             c["same_after"] += ref == b
             c["lost_match"] += a == ref != b
             c["gained_match"] += a != ref == b
+            if ref:
+                c["reference_present"] += 1
+                c["matched_present_before"] += a == ref
+                c["matched_present_after"] += b == ref
+                c["lost_present"] += a == ref != b
+                c["lost_all_mentions"] += a == ref and not b
+            elif not a and b:
+                c["new_unexpected"] += 1
     return out
 
 

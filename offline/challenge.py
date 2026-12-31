@@ -12,7 +12,7 @@ from hotwords import apply_aliases
 from inference import QASR, WHISPER, Engine
 from journal import DIRECTORY
 from layout import AUTO, REFINER, format_text
-from offline.check_refiner import candidates, review
+from offline.check_refiner import candidates, paired_evidence, review
 from offline.personal import FOLDER, INDEX, read_manifest
 from refinement import restricted
 from revisions import vocabulary
@@ -51,6 +51,9 @@ def replay(engine, *, refiner=False):
         and r["audio"] not in held
         and valid_audio(DIRECTORY / r["audio"])
     ]
+    # Evidence is kept in memory in the original, fixed edit order. No text,
+    # clip IDs or individual verdicts are written to the aggregate report.
+    baseline = None
     for name in (QASR, WHISPER):
         outputs = []
         durations = []
@@ -72,7 +75,7 @@ def replay(engine, *, refiner=False):
             errors["exact"] += score["errors"] == 0
         trial["term_checks"] = dict(errors)
         for variant in (
-            ["raw", "auto", "refiner", "restricted"] if refiner else ["raw", "auto"]
+            ["auto", "raw", "refiner", "restricted"] if refiner else ["auto", "raw"]
         ):
 
             def refine(text):
@@ -88,13 +91,19 @@ def replay(engine, *, refiner=False):
                 return restricted(stable, refine)[0]
 
             values = iter(method(raw, stable, variant) for raw, stable in outputs)
+            evidence = []
             trial[variant] = review(
                 [r[1:] for r in rows],
                 lambda _, values=values: next(values),
                 confirmed=False,
+                evidence=evidence,
             )
             if trial[variant]["合计"]["对比段数"] != len(rows):
                 raise ValueError("Unpaired output")
+            if name == QASR and variant == "auto":
+                baseline = evidence
+            else:
+                trial[variant]["与默认 Qwen 配对"] = paired_evidence(baseline, evidence)
         result["methods"][name] = trial
     return result
 

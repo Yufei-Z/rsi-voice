@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import hashlib
 import json
 import os
 import re
+import stat
 import tarfile
 import tempfile
 import time
@@ -35,10 +37,93 @@ def valid(path, sha):
         return hashlib.file_digest(stream, "sha256").hexdigest() == sha
 
 
+def receive(response, out, cap, offset):
+    """Validate a resumed response before changing the local prefix."""
+    response.raise_for_status()
+    if response.status_code == 206:
+        m = re.fullmatch(
+            r"bytes (\d+)-(\d+)/(\d+)", response.headers.get("Content-Range", "")
+        )
+        if not m:
+            raise ValueError("Missing byte range")
+        lo, hi, total = map(int, m.groups())
+        if lo != offset or not lo <= hi < total <= cap:
+            raise ValueError("Bad byte range")
+        limit = hi + 1
+    elif response.status_code == 200:
+        # Some servers ignore Range. Never append a second complete file.
+        out.seek(0)
+        out.truncate()
+        limit = cap
+        total = None
+    else:
+        raise ValueError("Unexpected response")
+    for block in response.iter_content(chunk_size=128 * 1024):
+        if out.tell() + len(block) > limit:
+            raise ValueError("Download exceeds size limit")
+        out.write(block)
+    if total is not None and out.tell() != limit:
+        raise OSError("Truncated range")
+    return total is None or out.tell() == total
+
+
+def resumable(url, path, sha, cap):
+    """For large public fixtures retain a pinned, non-loadable prefix across interruptions."""
+    partial = path.with_name(f".{path.name}-{sha[:16]}.part")
+    flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(partial, flags, 0o600), "r+b") as out:
+        fcntl.flock(out, fcntl.LOCK_EX)
+        meta = os.fstat(out.fileno())
+        if valid(path, sha):
+            return path
+        if (
+            not stat.S_ISREG(meta.st_mode)
+            or meta.st_nlink != 1
+            or not os.path.samestat(meta, partial.lstat())
+        ):
+            raise ValueError("Invalid partial file")
+        if meta.st_size and valid(partial, sha):
+            os.replace(partial, path)
+            return path
+        if meta.st_size >= cap:
+            out.truncate(0)
+        failures = 0
+        while True:
+            pos = out.seek(0, os.SEEK_END)
+            headers = {
+                "Accept-Encoding": "identity",
+                "Range": f"bytes={pos}-{min(pos + 8 * 1024**2, cap) - 1}",
+            }
+            try:
+                with requests.get(
+                    url, headers=headers, stream=True, timeout=(15, 90)
+                ) as result:
+                    complete = receive(result, out, cap, pos)
+                out.flush()
+                if complete:
+                    os.fsync(out.fileno())
+                    if not valid(partial, sha):
+                        out.truncate(0)
+                        raise ValueError("Checksum mismatch")
+                    os.replace(partial, path)
+                    return path
+                failures = 0
+                print(f"{path.name} {out.tell() / 1024**2:.1f} MiB", flush=True)
+            except (OSError, requests.RequestException) as exc:
+                failures += 1
+                if failures >= 5:
+                    raise RuntimeError(
+                        f"{path.name}: {type(exc).__name__}. Rerun to resume."
+                    ) from None
+                time.sleep(2 ** (failures - 1))
+
+
 def download(url, path, sha, cap=16_000_000):
     if valid(path, sha):
         return path
     path.parent.mkdir(exist_ok=True, parents=True)
+    if cap >= 64 * 1024**2:
+        return resumable(url, path, sha, cap)
     for attempt in range(5):
         fd, part = tempfile.mkstemp(dir=path.parent, prefix=".download-")
         try:

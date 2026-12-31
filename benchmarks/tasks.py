@@ -138,7 +138,9 @@ def summarize(items):
     ):
         summary[k] = sum(int(row[k]) for row in items)
     summary["edit_pct"] = round(100 * summary["edits"] / summary["characters"], 2)
-    for key in ("paste_ms", "settle_ms", "first_preview_ms", "verify_ms"):
+    if all("loop_correlation" in r for r in items):
+        summary["min_correlation"] = min(r["loop_correlation"] for r in items)
+    for key in ("paste_ms", "settle_ms", "first_preview_ms", "verify_ms", "ready_ms"):
         lat = sorted(r[key] for r in items if r.get(key) is not None and r["landed"])
         if lat:
             summary[key] = {

@@ -10,8 +10,8 @@ DIGITS = "零〇一二三四五六七八九幺两"
 TABLE = str.maketrans(DIGITS, "0012345678912")
 UNITS = {"千": 1000, "百": 100, "十": 10}
 RUN = re.compile(
-    rf"(?P<percent>百分之)?(?P<whole>[{DIGITS}十百千]+|[0-9]+)"
-    rf"(?P<fraction>点[{DIGITS}0-9]+)?"
+    rf"(?P<percent>百分之)?(?P<whole>[{DIGITS}十百千0-9]+)"
+    rf"(?P<fraction>点[{DIGITS}0-9]+|\.[0-9]+)?"
 )
 # Treat quoted prose and machine-readable paths as literal data.
 LITERAL = re.compile(
@@ -92,16 +92,23 @@ def _spoken_run(text: str, match: re.Match, prefix: str, suffix: str) -> str:
         ("星期", "礼拜", "周", "第", "农历", "正月初", "初", "分之", "成语", "双")
     ):
         return match[0]
-    if percent and after.startswith(("个百分点", "％", "%")):
+    if percent and (
+        after.startswith(("个百分点", "％", "%", "万", "亿"))
+        or re.match(r"[.,，][0-9]", after)
+    ):
         return match[0]
     if after.startswith(("分之", "之一", "几", "来个", "来岁", "而立", "生肖", "长假")):
         return match[0]
     # "三点一刻" and "三点二十分" describe a time, not a decimal.
-    if fraction and (
-        after.startswith(("刻", "分", "时", "十", "点"))
-        or "两" in fraction
-        or before.endswith(
-            ("凌晨", "清晨", "早上", "上午", "中午", "下午", "傍晚", "晚上", "今晚")
+    if (
+        fraction
+        and fraction.startswith("点")
+        and (
+            after.startswith(("刻", "分", "时", "十", "点"))
+            or "两" in fraction
+            or before.endswith(
+                ("凌晨", "清晨", "早上", "上午", "中午", "下午", "傍晚", "晚上", "今晚")
+            )
         )
     ):
         return match[0]
@@ -251,6 +258,6 @@ def normalize_numbers(text: str, prefix="", suffix="") -> str:
             end = match.end()
     result = "".join(out) + text[end:]
     # Pure number fields do not need a sentence terminator.
-    if result.endswith("。") and PLAIN.fullmatch(result[:-1]):
+    if result.endswith(("。", ".")) and PLAIN.fullmatch(result[:-1]):
         return result[:-1]
     return result

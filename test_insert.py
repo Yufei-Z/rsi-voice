@@ -21,6 +21,12 @@ class Numerals(unittest.TestCase):
     def test_identifiers_and_cardinals(self):
         for raw, want in [
             ("一四六七。", "1467"),
+            ("1467.", "1467"),
+            ("1四六7。", "1467"),
+            ("1千四百6十七。", "1467"),
+            ("百分之32.5。", "32.5%"),
+            ("百分之0.05", "0.05%"),
+            ("增长百分之0.5。", "增长0.5%。"),
             ("先写一千四百六十七再确认。", "先写1467再确认。"),
             ("编号是一，四，六，七。", "编号是1467。"),
             ("柜号零二，七四。", "柜号0274。"),
@@ -61,6 +67,11 @@ class Numerals(unittest.TestCase):
             "一步一步",
             "五一假期",
             "一二三四年级",
+            "一千四百67。",
+            "百分之五十万",
+            "百分之1,200.5。",
+            "API 3.5.2 与 3.6",
+            "1050.25ms",
             "请把编号一个一个报给我。",
             "一二三等奖",
             "三个选项，一，四，七。",
@@ -171,6 +182,22 @@ class BothSides(unittest.TestCase):
         self.assertEqual((found.before, found.after), ("", "。后面有 PyTorch。"))
         self.assertNotIn("PyTorch", repr(found))
         self.assertEqual(self.query.call_count, 1)
+
+    def test_missing_document_size_uses_bounded_ranges(self):
+        self.fill("开头", "🚲", "。后面的项目是 PyTorch。")
+        self.values.pop("NumberOfCharacters", None)
+        ctx = self.read()
+        self.assertEqual(ctx.after, "。后面的项目是 PyTorch。")
+        self.assertEqual(ctx.before, "开头")
+        self.assertLessEqual(self.query.call_count, 5)
+        self.assertEqual(
+            editor_context._unknown_tail("field", 4, time.monotonic() - 1), ""
+        )
+        self.query.side_effect = lambda *_: (
+            AX.kAXErrorParameterizedAttributeUnsupported,
+            None,
+        )
+        self.assertFalse(self.read())
 
     def test_surrogates_and_bounds(self):
         self.fill("📚" * 161, "隐藏的词", "😉" * 162)

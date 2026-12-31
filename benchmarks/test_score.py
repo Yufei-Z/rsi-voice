@@ -29,6 +29,34 @@ class ReadmeFigureTests(unittest.TestCase):
     HAVE_DEPS, "Install requirements-benchmarks.txt for benchmark tests"
 )
 class ReplayTests(unittest.TestCase):
+    def test_markers_track_new_false_mentions_separately(self):
+        from benchmarks.checks import critical_counts
+
+        target = ["请留出1325个座位。", "下午见。", "请关闭灯。", "请不要开门。"]
+        proposed = ["请留出1250个座位。", "见。", "请打开灯。", "请开2扇门。"]
+        s = critical_counts(target, target, proposed)
+        self.assertEqual(s["numbers"]["reference_present"], 1)
+        self.assertEqual(s["numbers"]["lost_match"], 2)
+        self.assertEqual(s["numbers"]["lost_present"], 1)
+        self.assertEqual(s["numbers"]["new_unexpected"], 1)
+        self.assertEqual(s["daypart"]["lost_all_mentions"], 1)
+        self.assertEqual(s["direction"]["lost_present"], 1)
+        self.assertEqual(s["negation"]["lost_present"], 1)
+        with self.assertRaises(ValueError):
+            critical_counts(target, [], proposed)
+
+    def test_number_diagnostics_keep_leading_zeros_and_denominators(self):
+        from benchmarks.checks import number_check
+
+        metrics = number_check(
+            ["编号是0025。", "人数是1500人。", "周一见。"],
+            ["编号是零零二五。", "人数是1500人。", "周一见。"],
+        )
+        self.assertEqual(metrics["with_digits"], 2)
+        self.assertEqual(metrics["match_before"], 1)
+        self.assertEqual(metrics["match_after"], 2)
+        self.assertEqual(metrics["unexpected_after"], 0)
+
     def test_normalization(self):
         self.assertEqual(score.normalize(" 變化，Ａbc Ｚ２! "), "变化abcz2")
         self.assertEqual(score.normalize(" 變化，Ａbc Ｚ２! ", True), "变化,abcz2!")

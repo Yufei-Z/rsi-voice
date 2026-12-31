@@ -195,7 +195,7 @@ class Playback:
         self.closed = True
 
 
-def trial(app, child, board, item, pcm, live):
+def trial(app, child, board, item, pcm, live, *, source=Playback):
     from AppKit import NSPasteboardTypeString as string
 
     from benchmarks.tasks import parts, score
@@ -207,18 +207,20 @@ def trial(app, child, board, item, pcm, live):
     initial = command(child, "fill", parts=parts(item))
     if initial["text"] != "".join(parts(item)):
         raise RuntimeError("Editor fixture did not reset")
-    app.standby = Playback(pcm)
+    stream = app.standby = source(pcm)
     app.toggle(None)
     if (
-        not isinstance(app.stream, Playback)
+        app.stream is not stream
         or app.recording_target is None
         or app.recording_target.pid != child.pid
     ):
+        stream.close()
         raise RuntimeError("Could not arm isolated playback")
     t0 = time.monotonic()
     first = None
     if live:
-        while time.monotonic() - t0 < len(pcm) / 32000:
+        duration = getattr(stream, "duration", len(pcm) / 32000)
+        while time.monotonic() - t0 < duration:
             app.drain_audio()
             if app.use_preview:
                 clip = app.live.next_preview()
@@ -257,6 +259,8 @@ def trial(app, child, board, item, pcm, live):
     )
     if getattr(job, "refinement", None):
         out["reason"] = job.refinement
+    if hasattr(stream, "metrics"):
+        out.update(stream.metrics())
     if getattr(job, "record", None):
         raise RuntimeError("Unexpected pending log data")
     return out, state["text"]
@@ -288,6 +292,17 @@ def run(home, args):
     from benchmarks.tasks import PIN
 
     audio = build_assets(args.takes) if args.takes else load()
+    source = Playback
+    transport = "direct-cocoa" if args.offscreen else "isolated-ax"
+    if args.blackhole:
+        if args.fast or args.takes or suite_id(audio) != PIN:
+            raise ValueError(
+                "Loopback requires the verified public suite at normal speed"
+            )
+        from benchmarks.loopback import Loopback
+
+        source = Loopback
+        transport = "blackhole-cocoa" if args.offscreen else "blackhole-ax"
     if args.system.endswith("refiner") or args.system.endswith("full"):
         from benchmarks.refiner import prepare
 
@@ -336,7 +351,13 @@ def run(home, args):
             trial(app, child, board, warm, as_pcm(audio[warm["id"]]), False)
         for i, item in enumerate(tasks, 1):
             out, value = trial(
-                app, child, board, item, as_pcm(audio[item["id"]]), not args.fast
+                app,
+                child,
+                board,
+                item,
+                as_pcm(audio[item["id"]]),
+                not args.fast,
+                source=source,
             )
             results.append(out)
             print(
@@ -352,7 +373,7 @@ def run(home, args):
             "suite": VERSION,
             "sha256": suite_id(audio),
             "system": args.system,
-            "transport": "direct-cocoa" if args.offscreen else "isolated-ax",
+            "transport": transport,
             "reviewed_synthetic": suite_id(audio) == PIN,
             "realtime": not args.fast,
             "warmed": not args.no_warmup,
@@ -407,6 +428,13 @@ if __name__ == "__main__":
         help="Direct NSTextView writes with a simulated AX target and no keyboard events",
     )
     p.add_argument("--no-warmup", action="store_true")
+    p.add_argument(
+        "--blackhole",
+        action="store_true",
+        help="Route only the bundled audio through an isolated BlackHole 2ch (48 kHz)",
+    )
     opts = p.parse_args()
+    if opts.blackhole and (opts.fast or opts.takes):
+        p.error("--blackhole cannot be combined with --fast or --takes")
     with private_home(opts.cache.resolve()) as folder:
         run(folder, opts)

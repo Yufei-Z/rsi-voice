@@ -18,6 +18,7 @@
 /benchmarks/results/*
 !/benchmarks/results/aasr.json
 !/benchmarks/results/agent.json
+!/benchmarks/results/loopback.json
 !/benchmarks/results/number-check.json
 !/benchmarks/results/cleanup-check.json
 !/benchmarks/results/fleurs.json
