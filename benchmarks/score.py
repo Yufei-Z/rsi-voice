@@ -74,6 +74,32 @@ def latin_terms(references, hypotheses, *, case_sensitive=True):
     }
 
 
+def writing_forms(references, predictions):
+    """Literal written forms only. Do not infer numeric meaning or boundary quality."""
+    result = Counter(
+        reference_terminal=0,
+        output_terminal=0,
+        reference_has_digits=0,
+        same_digit_runs=0,
+        no_digits_when_expected=0,
+        digits_when_absent=0,
+    )
+    ending = re.compile(r'[。.!?][」』”’）)\]"\']*$')
+    for target, actual in zip(references, predictions, strict=True):
+        ref = unicodedata.normalize("NFKC", target).strip()
+        hyp = unicodedata.normalize("NFKC", actual).strip()
+        result["reference_terminal"] += bool(ending.search(ref))
+        result["output_terminal"] += bool(ending.search(hyp))
+        expected, found = re.findall("[0-9]+", ref), re.findall("[0-9]+", hyp)
+        if expected:
+            result["reference_has_digits"] += 1
+            result["same_digit_runs"] += expected == found
+            result["no_digits_when_expected"] += not found
+        else:
+            result["digits_when_absent"] += bool(found)
+    return dict(result)
+
+
 def latency(values, audio=None):
     if not values or any(not math.isfinite(v) or v < 0 for v in values):
         raise ValueError("Invalid elapsed time")
@@ -88,7 +114,7 @@ def latency(values, audio=None):
     return ret
 
 
-def paired(challenger, baseline, lengths, *, bootstrap=True):
+def paired(challenger, baseline, lengths, *, bootstrap=True, clusters=None):
     """Negative values favor the challenger. Resample entire clips, not characters."""
     differences = np.array(challenger, dtype=np.int64) - np.array(
         baseline, dtype=np.int64
@@ -109,6 +135,18 @@ def paired(challenger, baseline, lengths, *, bootstrap=True):
         "delta_pp": pct(differences.sum(), den.sum()),
     }
     if bootstrap:
+        if clusters is not None:
+            # FLEURS includes several readings of the very same prompt.
+            # Keep all readings of a prompt together in each draw.
+            if len(clusters) != len(den):
+                raise ValueError("Missing prompt groups")
+            units, index = np.unique(clusters, return_inverse=True)
+            diff_sum = np.zeros(len(units), dtype=np.int64)
+            den_sum = np.zeros_like(diff_sum)
+            np.add.at(diff_sum, index, differences)
+            np.add.at(den_sum, index, den)
+            differences, den = diff_sum, den_sum
+            out["prompt_clusters"] = len(units)
         rng = np.random.default_rng(SEED)
         values = []
         for _ in range(REPLICATES // 100):
@@ -125,7 +163,10 @@ def compare(rows, predicted, dataset, systems, *, bootstrap=True):
         raise ValueError("Empty benchmark")
     ref = "oral" if dataset == "fleurs" else "clean"
     target = [normalize(r[ref]) for r in rows]
-    surface = [normalize(r[ref], True) for r in rows]
+    # For FLEURS column 3 is the raw, punctuated prompt. Column 4 is the
+    # normalized transcription. The fields have different scoring purposes.
+    surface = [normalize(r["clean"], True) for r in rows]
+    clusters = [r["oral"] for r in rows] if dataset == "fleurs" else None
     inputs = [predicted[r["audio"]] for r in rows]
     if any(
         not row["seconds"] > 0 or not math.isfinite(row["seconds"]) for row in inputs
@@ -186,6 +227,8 @@ def compare(rows, predicted, dataset, systems, *, bootstrap=True):
             "empty": sum(not text.strip() for text in texts),
             "latency": latency(times, seconds),
         }
+        if dataset == "fleurs":
+            metrics["writing_forms"] = writing_forms([r["clean"] for r in rows], texts)
         if dataset == "aasr":
             scripts = [r["clean"] for r in rows]
             metrics["latin_exact"] = latin_terms(scripts, texts)
@@ -214,10 +257,18 @@ def compare(rows, predicted, dataset, systems, *, bootstrap=True):
     for after, before in pairs:
         report["paired"][after + "_vs_" + before] = {
             "content": paired(
-                errors[after], errors[before], lengths, bootstrap=bootstrap
+                errors[after],
+                errors[before],
+                lengths,
+                bootstrap=bootstrap,
+                clusters=clusters,
             ),
             "surface": paired(
-                errors_p[after], errors_p[before], punct_lengths, bootstrap=bootstrap
+                errors_p[after],
+                errors_p[before],
+                punct_lengths,
+                bootstrap=bootstrap,
+                clusters=clusters,
             ),
         }
     return report
@@ -267,6 +318,23 @@ def score(dataset, cache, raw_path, with_refiner=False):
         "seed": SEED,
         "all": compare(rows, predicted, dataset, systems),
     }
+    if dataset == "fleurs":
+        buckets = {}
+        for r in rows:
+            normalized = normalize(r["oral"])
+            latin = bool(re.search(r"[a-z]", normalized))
+            digit = bool(re.search(r"[0-9]", normalized))
+            key = {
+                (False, False): "neither",
+                (True, False): "latin",
+                (False, True): "digits",
+                (True, True): "both",
+            }[latin, digit]
+            buckets.setdefault(key, []).append(r)
+        report["reference_groups"] = {
+            k: compare(group, predicted, dataset, systems, bootstrap=False)
+            for k, group in sorted(buckets.items())
+        }
     if dataset == "aasr":
         # Two cases differ between the named passthrough scene and exact
         # oral/clean equality in this dataset revision. Keep both cohorts visible.

@@ -5,6 +5,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from xml.etree import ElementTree
+
+from benchmarks import figure
 
 HAVE_DEPS = all(importlib.util.find_spec(x) for x in ("scipy", "requests"))
 if HAVE_DEPS:
@@ -12,6 +15,14 @@ if HAVE_DEPS:
     from scipy.io import wavfile
 
     from benchmarks import evaluate, refiner, score
+
+
+class ReadmeFigureTests(unittest.TestCase):
+    def test_public_figure_matches_published_aggregates(self):
+        chart = figure.figure()
+        self.assertEqual(chart, figure.OUTPUT.read_text(encoding="utf8"))
+        root = ElementTree.fromstring(chart)
+        self.assertEqual(len(root.findall("{*}rect")), 1 + 6 * 2)
 
 
 @unittest.skipUnless(
@@ -25,6 +36,38 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(score.distance("屋顶", ""), 2)
         self.assertEqual(score.distance("", "abc"), 3)
         self.assertEqual(score.distance("上车", "下车"), 1)
+
+    def test_repeated_readings_move_together(self):
+        group = score.paired([0, 2], [2, 0], [4, 4], clusters=["same", "same"])
+        self.assertEqual(group["ci95_pp"], [0, 0])
+        self.assertEqual(group["prompt_clusters"], 1)
+        self.assertEqual((group["better"], group["worse"]), (1, 1))
+        self.assertEqual(group["exact_lost"], 1)
+        with self.assertRaises(ValueError):
+            score.paired([0, 2], [2, 0], [4, 4], clusters=["missing"])
+
+    def test_read_speech_uses_original_punctuation(self):
+        fixtures = [
+            {"audio": "a", "oral": "早 上 好", "clean": "早上好。", "frames": 16000}
+        ]
+        sample = {"ms": 10, "text": "早上好。"}
+        predicted = {"a": {"seconds": 1, "qwen": sample, "whisper": sample}}
+        outcome = score.compare(fixtures, predicted, "fleurs", ["qwen", "whisper"])
+        for model in outcome["systems"].values():
+            self.assertEqual(model["edits"], 0)
+            self.assertEqual(model["edits_with_punctuation"], 0)
+
+    def test_written_digits_and_final_marks_are_only_surface_checks(self):
+        report = score.writing_forms(
+            ["第１２个。", "用 1 2 吧", "楼上。", "今天 3 点。", "一百"],
+            ["“第12个。”", "用 12 吧", "楼上！", "今天三点", "100"],
+        )
+        self.assertEqual(report["reference_terminal"], 3)
+        self.assertEqual(report["output_terminal"], 2)
+        self.assertEqual(report["reference_has_digits"], 3)
+        self.assertEqual(report["same_digit_runs"], 1)
+        self.assertEqual(report["no_digits_when_expected"], 1)
+        self.assertEqual(report["digits_when_absent"], 1)
 
     def test_latin_terms_do_not_leak_across_clips(self):
         target = ["这里用 MySQL 和 API", "先用 Redis"]

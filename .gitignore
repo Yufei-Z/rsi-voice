@@ -27,6 +27,7 @@
 /docs/*
 !/docs/index.html
 !/docs/preview.png
+!/docs/benchmark.svg
 __pycache__/
 *.wav
 *.mp3

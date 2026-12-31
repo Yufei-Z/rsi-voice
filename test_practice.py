@@ -35,6 +35,7 @@ class PracticePage(unittest.TestCase):
         self.assertTrue(set(data["examples"]) <= {line for _, line in lines.values()})
         self.assertEqual(len(lines), 22)
         tracks = []
+        reviewed_audio = hashlib.sha256()
         for exported, lesson in zip(data["lessons"], expected["lessons"], strict=True):
             actual = exported.pop("tracks")
             specs = lesson.pop("tracks")
@@ -47,6 +48,7 @@ class PracticePage(unittest.TestCase):
                 prefix, encoded = tr["audio"].split(",", 1)
                 self.assertEqual(prefix, "data:audio/wav;base64")
                 raw = base64.b64decode(encoded, validate=True)
+                reviewed_audio.update(raw)
                 self.assertEqual(raw[8:16], b"WAVEfmt ")
                 self.assertEqual(raw[36:40], b"data")
                 with wave.open(io.BytesIO(raw)) as wav:
@@ -59,6 +61,13 @@ class PracticePage(unittest.TestCase):
                 self.assertEqual(len(tr["wave"]), 130)
                 tracks.append(raw[44:])
         self.assertEqual(len(tracks), 19)
+        # A replacement recording might still have perfectly valid WAV headers.
+        # Re-audit every voice against the preset-only takes before updating this.
+        self.assertEqual(
+            reviewed_audio.hexdigest(),
+            "f9d9fba50a3b21e3e62796b9ef63557af2d49109873f273bb63141a8dafef8c4",
+            "The audio differs from the reviewed public TTS release",
+        )
         # First lesson changes only where silence falls.
         a, b = tracks[:2]
         self.assertEqual(len(a), len(b))
@@ -68,6 +77,19 @@ class PracticePage(unittest.TestCase):
             return [sample for sample in memoryview(pcm).cast("h") if sample]
 
         self.assertEqual(remove_silence(a), remove_silence(b))
+
+    def test_quick_start_uses_same_two_tracks(self):
+        from benchmarks.demo import examples
+
+        a, b = examples()
+        self.assertEqual(a[0], 1)
+        self.assertEqual(a[3], b[3])
+        self.assertNotEqual(a[4], b[4])
+        self.assertEqual(
+            a[2].replace("｜", "").replace(" ", ""),
+            b[2].replace("｜", "").replace(" ", ""),
+        )
+        self.assertEqual(len(list(examples(True))), 19)
 
     def test_menu_opens_only_bundled_page(self):
         import menu

@@ -1,6 +1,6 @@
 # 停一拍 · 离线版
 
-可以直接打开 [已生成的 HTML](../docs/index.html)，也可以从 [Releases 下载单文件](https://github.com/Yufei-Z/self-harness/releases/latest/download/pause.html)。不需要模型、麦克风或服务器。
+可以直接打开 [已生成的 HTML](../docs/index.html)，也可以从 [Releases 下载单文件](https://github.com/Yufei-Z/self-harness/releases/download/pause-v1.0/pause.html)。不需要模型、麦克风或服务器。
 
 - `lines.json` 包含 22 句虚构台词与两种预设音色。
 - `tts.py` 使用本机 [Qwen3-TTS CustomVoice](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit) 生成示范，不接受录音参考或声纹。
@@ -23,4 +23,4 @@ open "$takes/pause.html"
 
 固定的采样种子方便重复制作。不同运行库、芯片与模型版本仍然可能带来音色和停顿差别。可用 `--only p2a --take 1` 重新生成某一句，试听检查后再用 `build.py` 重建。
 
-发布前只从新建的合成目录取样，并听完所有轨道。HTML 包含完整音频字节，不要混入私人录音，也不要发布本机的听写日志或基于本人原声的练习页。
+发布前只从新建的合成目录取样，并听完所有轨道。HTML 包含完整音频字节，不要混入私人录音，也不要发布本机的听写日志或基于本人原声的练习页。运行 `.venv/bin/python -m unittest test_practice` 可检查公开页的内嵌音频是否与已复核的版本相同。测试按播放顺序对 19 个完整 WAV 文件拼接后的内容取 SHA-256。重新合成可能让校验失败，确认音频来源后再更新测试。

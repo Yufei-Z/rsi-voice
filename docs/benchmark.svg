@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 442" width="960" height="442" role="img" aria-labelledby="title desc">
+<title id="title">中文口述的成稿编辑率和本机耗时</title>
+<desc id="desc">两组识别器各比较原稿、智能断句和 Refiner。两项均越小越好。数据见评测说明。</desc>
+<style>
+        @media (prefers-color-scheme:dark) {
+          .bg { fill:#142525 } .ink { fill:#f2faf5 } .sub { fill:#b6cac6 }
+          .grid { stroke:#354947 } .edit { fill:#59cbb6 } .time { fill:#a5bff5 }
+        }
+        text { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; font-variant-numeric:tabular-nums }
+        </style>
+<rect width="960" height="442" rx="16" class="bg" fill="#f6f7f4"/>
+<text x="30" y="46" font-size="28" font-weight="650" class="ink" fill="#142c2d" text-anchor="start">距离成稿还有多远？</text>
+<text x="930" y="44" font-size="18" font-weight="500" class="sub" fill="#506464" text-anchor="end">AASR-Bench  ·  中文 510 段  /  M1 Pro</text>
+<text x="30" y="94" font-size="18" font-weight="500" class="sub" fill="#506464" text-anchor="start">识别器</text>
+<text x="197" y="94" font-size="18" font-weight="500" class="sub" fill="#506464" text-anchor="start">整理方式</text>
+<text x="328" y="94" font-size="19" font-weight="650" class="edit" fill="#077564" text-anchor="start">成稿编辑率</text>
+<text x="661" y="94" font-size="19" font-weight="650" class="time" fill="#596f9b" text-anchor="start">推理耗时中位数（毫秒）</text>
+<path d="M30 110H930" class="grid" stroke="#dae2dd"/>
+<path d="M30 246H930" class="grid" stroke="#dae2dd"/>
+<path d="M30 382H930" class="grid" stroke="#dae2dd"/>
+<text x="30" y="172" font-size="22" font-weight="650" class="ink" fill="#142c2d" text-anchor="start">Qwen3-ASR</text>
+<text x="30" y="198" font-size="16" font-weight="500" class="sub" fill="#506464" text-anchor="start">1.7B · 4-bit</text>
+<text x="197" y="143" font-size="19" font-weight="500" class="ink" fill="#142c2d" text-anchor="start">仅识别</text>
+<rect x="328" y="129" width="203.21" height="15" rx="3" class="edit" fill="#077564"/>
+<text x="621" y="143" font-size="19" font-weight="600" class="ink" fill="#142c2d" text-anchor="end">39.08%</text>
+<rect x="661" y="129" width="95.40" height="15" rx="3" class="time" fill="#596f9b"/>
+<text x="930" y="143" font-size="19" font-weight="600" class="ink" fill="#142c2d" text-anchor="end">734</text>
+<text x="197" y="184" font-size="19" font-weight="500" class="ink" fill="#142c2d" text-anchor="start">智能断句</text>
+<rect x="328" y="170" width="200.81" height="15" rx="3" class="edit" fill="#077564"/>
+<text x="621" y="184" font-size="19" font-weight="600" class="ink" fill="#142c2d" text-anchor="end">38.62%</text>
+<rect x="661" y="170" width="96.01" height="15" rx="3" class="time" fill="#596f9b"/>
+<text x="930" y="184" font-size="19" font-weight="600" class="ink" fill="#142c2d" text-anchor="end">739</text>
+<text x="197" y="225" font-size="19" font-weight="500" class="ink" fill="#142c2d" text-anchor="start">Refiner</text>
+<rect x="328" y="211" width="53.75" height="15" rx="3" class="edit" fill="#077564"/>
+<text x="621" y="225" font-size="19" font-weight="600" class="ink" fill="#142c2d" text-anchor="end">10.34%</text>
+<rect x="661" y="211" width="131.46" height="15" rx="3" class="time" fill="#596f9b"/>
+<text x="930" y="225" font-size="19" font-weight="600" class="ink" fill="#142c2d" text-anchor="end">1,011</text>
+<text x="30" y="308" font-size="22" font-weight="650" class="ink" fill="#142c2d" text-anchor="start">Whisper</text>
+<text x="30" y="334" font-size="16" font-weight="500" class="sub" fill="#506464" text-anchor="start">large-v3-turbo · Q4</text>
+<text x="197" y="279" font-size="19" font-weight="500" class="ink" fill="#142c2d" text-anchor="start">仅识别</text>
+<rect x="328" y="265" width="172.63" height="15" rx="3" class="edit" fill="#077564"/>
+<text x="621" y="279" font-size="19" font-weight="600" class="ink" fill="#142c2d" text-anchor="end">33.20%</text>
+<rect x="661" y="265" width="109.61" height="15" rx="3" class="time" fill="#596f9b"/>
+<text x="930" y="279" font-size="19" font-weight="600" class="ink" fill="#142c2d" text-anchor="end">843</text>
+<text x="197" y="320" font-size="19" font-weight="500" class="ink" fill="#142c2d" text-anchor="start">智能断句</text>
+<rect x="328" y="306" width="171.10" height="15" rx="3" class="edit" fill="#077564"/>
+<text x="621" y="320" font-size="19" font-weight="600" class="ink" fill="#142c2d" text-anchor="end">32.90%</text>
+<rect x="661" y="306" width="184.64" height="15" rx="3" class="time" fill="#596f9b"/>
+<text x="930" y="320" font-size="19" font-weight="600" class="ink" fill="#142c2d" text-anchor="end">1,420</text>
+<text x="197" y="361" font-size="19" font-weight="500" class="ink" fill="#142c2d" text-anchor="start">Refiner</text>
+<rect x="328" y="347" width="73.20" height="15" rx="3" class="edit" fill="#077564"/>
+<text x="621" y="361" font-size="19" font-weight="600" class="ink" fill="#142c2d" text-anchor="end">14.08%</text>
+<rect x="661" y="347" width="146.11" height="15" rx="3" class="time" fill="#596f9b"/>
+<text x="930" y="361" font-size="19" font-weight="600" class="ink" fill="#142c2d" text-anchor="end">1,124</text>
+<text x="30" y="418" font-size="17" font-weight="400" class="sub" fill="#506464" text-anchor="start">条形越短越好。成稿编辑率忽略标点，耗时包含识别和所选的整理步骤，模型已预热。</text>
+</svg>

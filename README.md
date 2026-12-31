@@ -4,9 +4,9 @@
 
 有时候，说完一句话之后，最值得保留的是你亲手改过的那几个字。
 
-**[下载「停一拍」离线练习](https://github.com/Yufei-Z/self-harness/releases/latest/download/pause.html)**　·　[看评测方法和结果](benchmarks/README.md)　·　[安装听写](#安装听写)
+**[下载「停一拍」离线练习](https://github.com/Yufei-Z/self-harness/releases/download/pause-v1.0/pause.html)**　·　[看评测方法和结果](benchmarks/README.md)　·　[安装听写](#安装听写)
 
-[![停一拍第一课的播放器、七次对听练习和自检计时器](docs/preview.png)](https://github.com/Yufei-Z/self-harness/releases/latest/download/pause.html)
+[![停一拍第一课的播放器、七次对听练习和自检计时器](docs/preview.png)](https://github.com/Yufei-Z/self-harness/releases/download/pause-v1.0/pause.html)
 
 ## 为什么做这个工具
 
@@ -18,7 +18,7 @@
 
 ## 先试一课
 
-下载 [pause.html](https://github.com/Yufei-Z/self-harness/releases/latest/download/pause.html)，用浏览器打开，无需安装听写。第一课把同一组音频拼成两版。字、音色和时长都相同，只挪了停顿的位置。你更愿意听哪一版？
+下载 [pause.html](https://github.com/Yufei-Z/self-harness/releases/download/pause-v1.0/pause.html)，用浏览器打开，无需安装听写。第一课把同一组音频拼成两版。字、音色和时长都相同，只挪了停顿的位置。你更愿意听哪一版？
 
 七次练习包括停顿、提问、连接词、区分观察与推测、先说建议、留出回答时间。页面配有波形、变速、文字对照、重讲计时和自检。只保存勾选，不开麦克风。所有示范都用虚构台词与 [Qwen3-TTS 预设音色](https://huggingface.co/mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-8bit) 在本地合成。
 
@@ -46,6 +46,10 @@ open "$HOME/Applications/听写.app"
 - 顶栏的波形图标是主入口。需要开机启动，可将应用加入系统登录项。启动器依赖项目目录、两个虚拟环境与 Python 运行库。移动项目后请重建。应用采用本机临时签名，重新构建后可能需要重新授权。
 - 默认用 [Qwen3-ASR 1.7B 4-bit](https://huggingface.co/mlx-community/Qwen3-ASR-1.7B-4bit) 识别，按需调用 [Qwen3.5 2B 4-bit](https://huggingface.co/mlx-community/Qwen3.5-2B-4bit) 辅助断句。可选 [Whisper large-v3-turbo Q4](https://huggingface.co/mlx-community/whisper-large-v3-turbo-q4)，先运行 `.venv/bin/python download_models.py whisper`，再从菜单切换。下载器固定了模型版本，`--check` 可离线校验权重。
 - 菜单里可选仅基础排版、实时预览、热词及模型常驻。默认空闲约五分钟后释放后台 Qwen 推理进程。
+
+### 不开麦也能试机
+
+装好默认模型后运行 `.venv/bin/python -m benchmarks.demo`。它会用内置的两条“路线比较”音轨走一遍本地识别和智能断句，在终端展示台词、原始识别稿、整理稿和时间。无需下载测试集，不打开输入框或写入个人日志。加 `--all` 可跑完整七课，已安装 Whisper 时加 `--whisper` 能对比两种识别器。
 
 ## 日常使用
 
@@ -84,7 +88,13 @@ open "$HOME/Applications/听写.app"
 
 ## 在本地模型上实测
 
-在一台 32 GB 的 M1 Pro 上，用相同的 510 条中文口述对比两种识别器和两种整理方式。Qwen3-ASR 加智能断句与参考成稿的字符编辑率为 **38.62%**，把同一份识别稿交给 AgenticASR Refiner 后为 **10.34%**，专用整理步骤耗时中位数 **280 毫秒**。在 76 条口述脚本与成稿相同的样本中，专用整理仍让 17 条的编辑距离增加。它作为独立评测选项提供，日常应用继续默认使用保守的智能断句。
+以下结果来自一台 32 GB 的 M1 Pro。用预热过的本地模型逐条重放整段录音，不带个人热词或输入框上下文。
+
+**听清原话。** 在 [FLEURS](https://huggingface.co/datasets/google/fleurs) 普通话测试集的 945 段朗读中，Qwen3-ASR 的字错率为 **7.59%**，单段识别耗时中位数为 **530 毫秒**。Whisper Turbo 分别为 8.77% 和 761 毫秒。Qwen 更常给句末加标点，Whisper 更常保留参考稿中的阿拉伯数字写法。
+
+**整理成稿。** 在 [AASR-Bench](https://huggingface.co/datasets/Andrew0425/AASR-Bench) 的 510 段中文口述中，Qwen3-ASR 加智能断句与参考成稿的字符编辑率为 **38.62%**，把同一份识别稿交给 AgenticASR Refiner 后为 **10.34%**，专用整理步骤耗时中位数 **280 毫秒**。在 76 条口述脚本与成稿相同的样本中，专用整理仍让 17 条的编辑距离增加。它作为独立评测选项提供，日常应用继续默认使用保守的智能断句。
+
+[![六种听写方案的成稿编辑率和推理耗时对比。Qwen 加 Refiner 最接近参考成稿，Qwen 仅识别的中位耗时最低。](docs/benchmark.svg)](benchmarks/README.md)
 
 成稿编辑率包含改口、删冗和数字形式的差异，不能等同于识别字错率。完整条件、逐场景结果和用自己校对稿做离线对照的方法见 [评测说明](benchmarks/README.md)。
 
