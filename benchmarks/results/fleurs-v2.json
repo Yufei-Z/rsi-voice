@@ -1,0 +1,394 @@
+{
+  "dataset": "fleurs",
+  "source": "https://huggingface.co/datasets/google/fleurs/resolve/70bb2e84b976b7e960aa89f1c648e09c59f894dd/data/cmn_hans_cn/",
+  "target": "normalized transcript",
+  "code_signature": "7e0b7b4bccb6389c4cd0f4c7f568de568d0a957b249d63a5f3f1cb0c914ae80c",
+  "revisions": {
+    "asr": "78a389c776a5483b2d0d4ea5494e11012e0d6159",
+    "whisper": "660c343bbf4e52ac257f0b7d952e5388e6f93bef"
+  },
+  "bootstrap_replicates": 5000,
+  "seed": 271828,
+  "all": {
+    "clips": 945,
+    "audio_seconds": 11065.18,
+    "ref_chars": 35655,
+    "ref_chars_with_punctuation": 39243,
+    "systems": {
+      "qwen": {
+        "edits": 2707,
+        "edit_pct": 7.5922,
+        "edits_with_punctuation": 3860,
+        "with_punctuation_pct": 9.8361,
+        "exact_no_punctuation": 435,
+        "exact_with_punctuation": 287,
+        "empty": 0,
+        "latency": {
+          "p50_ms": 561.5,
+          "p95_ms": 905.03,
+          "mean_ms": 587.94,
+          "rtf": 0.05021
+        },
+        "writing_forms": {
+          "reference_terminal": 945,
+          "output_terminal": 945,
+          "reference_has_digits": 195,
+          "same_digit_runs": 59,
+          "no_digits_when_expected": 127,
+          "digits_when_absent": 1
+        }
+      },
+      "whisper": {
+        "edits": 3126,
+        "edit_pct": 8.7674,
+        "edits_with_punctuation": 6446,
+        "with_punctuation_pct": 16.4259,
+        "exact_no_punctuation": 276,
+        "exact_with_punctuation": 0,
+        "empty": 0,
+        "latency": {
+          "p50_ms": 798.88,
+          "p95_ms": 975.13,
+          "mean_ms": 823.42,
+          "rtf": 0.07032
+        },
+        "writing_forms": {
+          "reference_terminal": 945,
+          "output_terminal": 12,
+          "reference_has_digits": 195,
+          "same_digit_runs": 164,
+          "no_digits_when_expected": 15,
+          "digits_when_absent": 15
+        }
+      }
+    },
+    "paired": {
+      "qwen_vs_whisper": {
+        "content": {
+          "better": 411,
+          "tied": 396,
+          "worse": 138,
+          "exact_lost": 37,
+          "exact_gained": 196,
+          "delta_pp": -1.1752,
+          "prompt_clusters": 349,
+          "ci95_pp": [
+            -1.7443,
+            -0.6215
+          ]
+        },
+        "surface": {
+          "better": 829,
+          "tied": 43,
+          "worse": 73,
+          "exact_lost": 0,
+          "exact_gained": 287,
+          "delta_pp": -6.5897,
+          "prompt_clusters": 349,
+          "ci95_pp": [
+            -7.2333,
+            -5.9766
+          ]
+        }
+      }
+    }
+  },
+  "reference_groups": {
+    "both": {
+      "clips": 68,
+      "audio_seconds": 880.42,
+      "ref_chars": 3283,
+      "ref_chars_with_punctuation": 3662,
+      "systems": {
+        "qwen": {
+          "edits": 776,
+          "edit_pct": 23.6369,
+          "edits_with_punctuation": 975,
+          "with_punctuation_pct": 26.6248,
+          "exact_no_punctuation": 3,
+          "exact_with_punctuation": 1,
+          "empty": 0,
+          "latency": {
+            "p50_ms": 623.35,
+            "p95_ms": 1028.48,
+            "mean_ms": 660.8,
+            "rtf": 0.05104
+          },
+          "writing_forms": {
+            "reference_terminal": 68,
+            "output_terminal": 68,
+            "reference_has_digits": 68,
+            "same_digit_runs": 24,
+            "no_digits_when_expected": 38,
+            "digits_when_absent": 0
+          }
+        },
+        "whisper": {
+          "edits": 711,
+          "edit_pct": 21.657,
+          "edits_with_punctuation": 1051,
+          "with_punctuation_pct": 28.7002,
+          "exact_no_punctuation": 4,
+          "exact_with_punctuation": 0,
+          "empty": 0,
+          "latency": {
+            "p50_ms": 806.99,
+            "p95_ms": 995.12,
+            "mean_ms": 847.01,
+            "rtf": 0.06542
+          },
+          "writing_forms": {
+            "reference_terminal": 68,
+            "output_terminal": 1,
+            "reference_has_digits": 68,
+            "same_digit_runs": 57,
+            "no_digits_when_expected": 4,
+            "digits_when_absent": 0
+          }
+        }
+      },
+      "paired": {
+        "qwen_vs_whisper": {
+          "content": {
+            "better": 20,
+            "tied": 13,
+            "worse": 35,
+            "exact_lost": 2,
+            "exact_gained": 1,
+            "delta_pp": 1.9799
+          },
+          "surface": {
+            "better": 42,
+            "tied": 7,
+            "worse": 19,
+            "exact_lost": 0,
+            "exact_gained": 1,
+            "delta_pp": -2.0754
+          }
+        }
+      }
+    },
+    "digits": {
+      "clips": 127,
+      "audio_seconds": 1698.28,
+      "ref_chars": 5354,
+      "ref_chars_with_punctuation": 5909,
+      "systems": {
+        "qwen": {
+          "edits": 544,
+          "edit_pct": 10.1606,
+          "edits_with_punctuation": 712,
+          "with_punctuation_pct": 12.0494,
+          "exact_no_punctuation": 17,
+          "exact_with_punctuation": 7,
+          "empty": 0,
+          "latency": {
+            "p50_ms": 641.85,
+            "p95_ms": 1058.31,
+            "mean_ms": 670.97,
+            "rtf": 0.05018
+          },
+          "writing_forms": {
+            "reference_terminal": 127,
+            "output_terminal": 127,
+            "reference_has_digits": 127,
+            "same_digit_runs": 35,
+            "no_digits_when_expected": 89,
+            "digits_when_absent": 0
+          }
+        },
+        "whisper": {
+          "edits": 327,
+          "edit_pct": 6.1076,
+          "edits_with_punctuation": 812,
+          "with_punctuation_pct": 13.7417,
+          "exact_no_punctuation": 30,
+          "exact_with_punctuation": 0,
+          "empty": 0,
+          "latency": {
+            "p50_ms": 814.95,
+            "p95_ms": 1043.93,
+            "mean_ms": 862.0,
+            "rtf": 0.06446
+          },
+          "writing_forms": {
+            "reference_terminal": 127,
+            "output_terminal": 4,
+            "reference_has_digits": 127,
+            "same_digit_runs": 107,
+            "no_digits_when_expected": 11,
+            "digits_when_absent": 0
+          }
+        }
+      },
+      "paired": {
+        "qwen_vs_whisper": {
+          "content": {
+            "better": 30,
+            "tied": 22,
+            "worse": 75,
+            "exact_lost": 22,
+            "exact_gained": 9,
+            "delta_pp": 4.053
+          },
+          "surface": {
+            "better": 68,
+            "tied": 14,
+            "worse": 45,
+            "exact_lost": 0,
+            "exact_gained": 7,
+            "delta_pp": -1.6923
+          }
+        }
+      }
+    },
+    "latin": {
+      "clips": 96,
+      "audio_seconds": 1245.4,
+      "ref_chars": 4797,
+      "ref_chars_with_punctuation": 5368,
+      "systems": {
+        "qwen": {
+          "edits": 953,
+          "edit_pct": 19.8666,
+          "edits_with_punctuation": 1273,
+          "with_punctuation_pct": 23.7146,
+          "exact_no_punctuation": 10,
+          "exact_with_punctuation": 4,
+          "empty": 0,
+          "latency": {
+            "p50_ms": 632.17,
+            "p95_ms": 949.12,
+            "mean_ms": 643.66,
+            "rtf": 0.04962
+          },
+          "writing_forms": {
+            "reference_terminal": 96,
+            "output_terminal": 96,
+            "reference_has_digits": 0,
+            "same_digit_runs": 0,
+            "no_digits_when_expected": 0,
+            "digits_when_absent": 0
+          }
+        },
+        "whisper": {
+          "edits": 1071,
+          "edit_pct": 22.3265,
+          "edits_with_punctuation": 1615,
+          "with_punctuation_pct": 30.0857,
+          "exact_no_punctuation": 6,
+          "exact_with_punctuation": 0,
+          "empty": 0,
+          "latency": {
+            "p50_ms": 825.51,
+            "p95_ms": 967.92,
+            "mean_ms": 833.55,
+            "rtf": 0.06425
+          },
+          "writing_forms": {
+            "reference_terminal": 96,
+            "output_terminal": 2,
+            "reference_has_digits": 0,
+            "same_digit_runs": 0,
+            "no_digits_when_expected": 0,
+            "digits_when_absent": 2
+          }
+        }
+      },
+      "paired": {
+        "qwen_vs_whisper": {
+          "content": {
+            "better": 50,
+            "tied": 41,
+            "worse": 5,
+            "exact_lost": 1,
+            "exact_gained": 5,
+            "delta_pp": -2.4599
+          },
+          "surface": {
+            "better": 90,
+            "tied": 4,
+            "worse": 2,
+            "exact_lost": 0,
+            "exact_gained": 4,
+            "delta_pp": -6.3711
+          }
+        }
+      }
+    },
+    "neither": {
+      "clips": 654,
+      "audio_seconds": 7241.08,
+      "ref_chars": 22221,
+      "ref_chars_with_punctuation": 24304,
+      "systems": {
+        "qwen": {
+          "edits": 434,
+          "edit_pct": 1.9531,
+          "edits_with_punctuation": 900,
+          "with_punctuation_pct": 3.7031,
+          "exact_no_punctuation": 405,
+          "exact_with_punctuation": 275,
+          "empty": 0,
+          "latency": {
+            "p50_ms": 532.82,
+            "p95_ms": 820.13,
+            "mean_ms": 556.06,
+            "rtf": 0.05022
+          },
+          "writing_forms": {
+            "reference_terminal": 654,
+            "output_terminal": 654,
+            "reference_has_digits": 0,
+            "same_digit_runs": 0,
+            "no_digits_when_expected": 0,
+            "digits_when_absent": 1
+          }
+        },
+        "whisper": {
+          "edits": 1017,
+          "edit_pct": 4.5768,
+          "edits_with_punctuation": 2968,
+          "with_punctuation_pct": 12.212,
+          "exact_no_punctuation": 236,
+          "exact_with_punctuation": 0,
+          "empty": 0,
+          "latency": {
+            "p50_ms": 791.66,
+            "p95_ms": 965.6,
+            "mean_ms": 811.99,
+            "rtf": 0.07334
+          },
+          "writing_forms": {
+            "reference_terminal": 654,
+            "output_terminal": 5,
+            "reference_has_digits": 0,
+            "same_digit_runs": 0,
+            "no_digits_when_expected": 0,
+            "digits_when_absent": 13
+          }
+        }
+      },
+      "paired": {
+        "qwen_vs_whisper": {
+          "content": {
+            "better": 311,
+            "tied": 320,
+            "worse": 23,
+            "exact_lost": 12,
+            "exact_gained": 181,
+            "delta_pp": -2.6236
+          },
+          "surface": {
+            "better": 629,
+            "tied": 18,
+            "worse": 7,
+            "exact_lost": 0,
+            "exact_gained": 275,
+            "delta_pp": -8.5089
+          }
+        }
+      }
+    }
+  }
+}

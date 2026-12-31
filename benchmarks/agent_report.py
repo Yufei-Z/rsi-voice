@@ -39,6 +39,17 @@ def safe_trial(row, *, loop=False):
         if type(row[name]) is not bool:
             raise ValueError("Invalid trial flag")
         t[name] = row[name]
+    # Older recordings only have strict match flags. They cannot distinguish
+    # a missing full stop from a punctuation change within the sentence.
+    if "optional_stop" in row:
+        flag = row["optional_stop"]
+        if (
+            type(flag) is not bool
+            or (t["surface"] and not flag)
+            or (flag and not t["content"])
+        ):
+            raise ValueError("Invalid optional full stop score")
+        t["optional_stop"] = flag
     for name in TIMES:
         value = row[name]
         if value is not None and (

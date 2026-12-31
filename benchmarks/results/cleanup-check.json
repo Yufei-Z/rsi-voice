@@ -1,0 +1,556 @@
+{
+  "dataset": "aasr",
+  "code_signature": "2c9db5bdbee9b2d1c6437c1abdcb7cc28d9f3fb46df7105a23ec18aa654fe770",
+  "all": {
+    "n": 510,
+    "auto_pct": 32.5254,
+    "actions": {
+      "skipped": 510
+    },
+    "unrestricted": {
+      "edit_pct": 10.3367,
+      "paired": {
+        "better": 416,
+        "tied": 52,
+        "worse": 42,
+        "exact_lost": 3,
+        "exact_gained": 74,
+        "delta_pp": -22.1887,
+        "ci95_pp": [
+          -24.8144,
+          -19.3104
+        ]
+      },
+      "signals": {
+        "direction": {
+          "active": 21,
+          "same_before": 19,
+          "same_after": 21,
+          "lost_match": 0,
+          "gained_match": 2,
+          "reference_present": 20,
+          "matched_present_before": 19,
+          "matched_present_after": 20,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "negation": {
+          "active": 347,
+          "same_before": 75,
+          "same_after": 320,
+          "lost_match": 6,
+          "gained_match": 251,
+          "reference_present": 171,
+          "matched_present_before": 74,
+          "matched_present_after": 153,
+          "lost_present": 5,
+          "lost_all_mentions": 1,
+          "new_unexpected": 1
+        },
+        "numbers": {
+          "active": 360,
+          "same_before": 78,
+          "same_after": 259,
+          "lost_match": 11,
+          "gained_match": 192,
+          "reference_present": 337,
+          "matched_present_before": 76,
+          "matched_present_after": 247,
+          "lost_present": 9,
+          "lost_all_mentions": 0,
+          "new_unexpected": 2
+        },
+        "daypart": {
+          "active": 55,
+          "same_before": 31,
+          "same_after": 33,
+          "lost_match": 19,
+          "gained_match": 21,
+          "reference_present": 34,
+          "matched_present_before": 31,
+          "matched_present_after": 14,
+          "lost_present": 19,
+          "lost_all_mentions": 17
+        }
+      }
+    },
+    "restricted": {
+      "edit_pct": 32.5254,
+      "paired": {
+        "better": 0,
+        "tied": 510,
+        "worse": 0,
+        "exact_lost": 0,
+        "exact_gained": 0,
+        "delta_pp": 0.0,
+        "ci95_pp": [
+          0.0,
+          0.0
+        ]
+      },
+      "signals": {
+        "direction": {
+          "active": 21,
+          "same_before": 19,
+          "same_after": 19,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 20,
+          "matched_present_before": 19,
+          "matched_present_after": 19,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "negation": {
+          "active": 346,
+          "same_before": 74,
+          "same_after": 74,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 171,
+          "matched_present_before": 74,
+          "matched_present_after": 74,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "numbers": {
+          "active": 358,
+          "same_before": 76,
+          "same_after": 76,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 337,
+          "matched_present_before": 76,
+          "matched_present_after": 76,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "daypart": {
+          "active": 55,
+          "same_before": 31,
+          "same_after": 31,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 34,
+          "matched_present_before": 31,
+          "matched_present_after": 31,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        }
+      }
+    }
+  },
+  "unchanged": {
+    "n": 76,
+    "auto_pct": 1.8035,
+    "actions": {
+      "skipped": 76
+    },
+    "unrestricted": {
+      "edit_pct": 3.4965,
+      "paired": {
+        "better": 6,
+        "tied": 48,
+        "worse": 22,
+        "exact_lost": 3,
+        "exact_gained": 4,
+        "delta_pp": 1.693,
+        "ci95_pp": [
+          0.6151,
+          2.8298
+        ]
+      },
+      "signals": {
+        "direction": {
+          "active": 9,
+          "same_before": 9,
+          "same_after": 9,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 9,
+          "matched_present_before": 9,
+          "matched_present_after": 9,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "negation": {
+          "active": 8,
+          "same_before": 8,
+          "same_after": 8,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 8,
+          "matched_present_before": 8,
+          "matched_present_after": 8,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "numbers": {
+          "active": 41,
+          "same_before": 16,
+          "same_after": 18,
+          "lost_match": 3,
+          "gained_match": 5,
+          "reference_present": 41,
+          "matched_present_before": 16,
+          "matched_present_after": 18,
+          "lost_present": 3,
+          "lost_all_mentions": 0
+        },
+        "daypart": {
+          "active": 15,
+          "same_before": 15,
+          "same_after": 0,
+          "lost_match": 15,
+          "gained_match": 0,
+          "reference_present": 15,
+          "matched_present_before": 15,
+          "matched_present_after": 0,
+          "lost_present": 15,
+          "lost_all_mentions": 14
+        }
+      }
+    },
+    "restricted": {
+      "edit_pct": 1.8035,
+      "paired": {
+        "better": 0,
+        "tied": 76,
+        "worse": 0,
+        "exact_lost": 0,
+        "exact_gained": 0,
+        "delta_pp": 0.0,
+        "ci95_pp": [
+          0.0,
+          0.0
+        ]
+      },
+      "signals": {
+        "direction": {
+          "active": 9,
+          "same_before": 9,
+          "same_after": 9,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 9,
+          "matched_present_before": 9,
+          "matched_present_after": 9,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "negation": {
+          "active": 8,
+          "same_before": 8,
+          "same_after": 8,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 8,
+          "matched_present_before": 8,
+          "matched_present_after": 8,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "numbers": {
+          "active": 41,
+          "same_before": 16,
+          "same_after": 16,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 41,
+          "matched_present_before": 16,
+          "matched_present_after": 16,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "daypart": {
+          "active": 15,
+          "same_before": 15,
+          "same_after": 15,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 15,
+          "matched_present_before": 15,
+          "matched_present_after": 15,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        }
+      }
+    }
+  },
+  "repair_marker": {
+    "n": 219,
+    "auto_pct": 46.0175,
+    "actions": {
+      "skipped": 219
+    },
+    "unrestricted": {
+      "edit_pct": 12.6001,
+      "paired": {
+        "better": 213,
+        "tied": 1,
+        "worse": 5,
+        "exact_lost": 0,
+        "exact_gained": 33,
+        "delta_pp": -33.4173,
+        "ci95_pp": [
+          -38.9,
+          -27.1723
+        ]
+      },
+      "signals": {
+        "direction": {
+          "active": 6,
+          "same_before": 6,
+          "same_after": 6,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 6,
+          "matched_present_before": 6,
+          "matched_present_after": 6,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "negation": {
+          "active": 219,
+          "same_before": 2,
+          "same_after": 208,
+          "lost_match": 0,
+          "gained_match": 206,
+          "reference_present": 82,
+          "matched_present_before": 2,
+          "matched_present_after": 75,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "numbers": {
+          "active": 157,
+          "same_before": 16,
+          "same_after": 113,
+          "lost_match": 3,
+          "gained_match": 100,
+          "reference_present": 136,
+          "matched_present_before": 14,
+          "matched_present_after": 102,
+          "lost_present": 1,
+          "lost_all_mentions": 0,
+          "new_unexpected": 2
+        },
+        "daypart": {
+          "active": 17,
+          "same_before": 10,
+          "same_after": 14,
+          "lost_match": 2,
+          "gained_match": 6,
+          "reference_present": 11,
+          "matched_present_before": 10,
+          "matched_present_after": 8,
+          "lost_present": 2,
+          "lost_all_mentions": 1
+        }
+      }
+    },
+    "restricted": {
+      "edit_pct": 46.0175,
+      "paired": {
+        "better": 0,
+        "tied": 219,
+        "worse": 0,
+        "exact_lost": 0,
+        "exact_gained": 0,
+        "delta_pp": 0.0,
+        "ci95_pp": [
+          0.0,
+          0.0
+        ]
+      },
+      "signals": {
+        "direction": {
+          "active": 6,
+          "same_before": 6,
+          "same_after": 6,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 6,
+          "matched_present_before": 6,
+          "matched_present_after": 6,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "negation": {
+          "active": 219,
+          "same_before": 2,
+          "same_after": 2,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 82,
+          "matched_present_before": 2,
+          "matched_present_after": 2,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "numbers": {
+          "active": 155,
+          "same_before": 14,
+          "same_after": 14,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 136,
+          "matched_present_before": 14,
+          "matched_present_after": 14,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "daypart": {
+          "active": 17,
+          "same_before": 10,
+          "same_after": 10,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 11,
+          "matched_present_before": 10,
+          "matched_present_after": 10,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        }
+      }
+    }
+  },
+  "other": {
+    "n": 291,
+    "auto_pct": 22.589,
+    "actions": {
+      "skipped": 291
+    },
+    "unrestricted": {
+      "edit_pct": 8.6697,
+      "paired": {
+        "better": 203,
+        "tied": 51,
+        "worse": 37,
+        "exact_lost": 3,
+        "exact_gained": 41,
+        "delta_pp": -13.9193,
+        "ci95_pp": [
+          -16.0391,
+          -11.9771
+        ]
+      },
+      "signals": {
+        "direction": {
+          "active": 15,
+          "same_before": 13,
+          "same_after": 15,
+          "lost_match": 0,
+          "gained_match": 2,
+          "reference_present": 14,
+          "matched_present_before": 13,
+          "matched_present_after": 14,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "negation": {
+          "active": 128,
+          "same_before": 73,
+          "same_after": 112,
+          "lost_match": 6,
+          "gained_match": 45,
+          "reference_present": 89,
+          "matched_present_before": 72,
+          "matched_present_after": 78,
+          "lost_present": 5,
+          "lost_all_mentions": 1,
+          "new_unexpected": 1
+        },
+        "numbers": {
+          "active": 203,
+          "same_before": 62,
+          "same_after": 146,
+          "lost_match": 8,
+          "gained_match": 92,
+          "reference_present": 201,
+          "matched_present_before": 62,
+          "matched_present_after": 145,
+          "lost_present": 8,
+          "lost_all_mentions": 0
+        },
+        "daypart": {
+          "active": 38,
+          "same_before": 21,
+          "same_after": 19,
+          "lost_match": 17,
+          "gained_match": 15,
+          "reference_present": 23,
+          "matched_present_before": 21,
+          "matched_present_after": 6,
+          "lost_present": 17,
+          "lost_all_mentions": 16
+        }
+      }
+    },
+    "restricted": {
+      "edit_pct": 22.589,
+      "paired": {
+        "better": 0,
+        "tied": 291,
+        "worse": 0,
+        "exact_lost": 0,
+        "exact_gained": 0,
+        "delta_pp": 0.0,
+        "ci95_pp": [
+          0.0,
+          0.0
+        ]
+      },
+      "signals": {
+        "direction": {
+          "active": 15,
+          "same_before": 13,
+          "same_after": 13,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 14,
+          "matched_present_before": 13,
+          "matched_present_after": 13,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "negation": {
+          "active": 127,
+          "same_before": 72,
+          "same_after": 72,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 89,
+          "matched_present_before": 72,
+          "matched_present_after": 72,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "numbers": {
+          "active": 203,
+          "same_before": 62,
+          "same_after": 62,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 201,
+          "matched_present_before": 62,
+          "matched_present_after": 62,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        },
+        "daypart": {
+          "active": 38,
+          "same_before": 21,
+          "same_after": 21,
+          "lost_match": 0,
+          "gained_match": 0,
+          "reference_present": 23,
+          "matched_present_before": 21,
+          "matched_present_after": 21,
+          "lost_present": 0,
+          "lost_all_mentions": 0
+        }
+      }
+    }
+  }
+}

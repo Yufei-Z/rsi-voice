@@ -7,6 +7,8 @@ import hashlib
 import json
 import math
 from collections import Counter
+from dataclasses import dataclass
+from datetime import date, timedelta
 from pathlib import Path
 
 from benchmarks.tasks import score, summarize
@@ -111,6 +113,12 @@ def labels(spec, doc):
     return out
 
 
+def read_labels(spec, path):
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > 2_000_000:
+        raise ValueError("Invalid review file")
+    return labels(spec, json.loads(path.read_text(encoding="utf8")))
+
+
 def checked(spec, entries, answers, root=DIRECTORY):
     from eval_feedback import valid_audio
 
@@ -131,6 +139,24 @@ def checked(spec, entries, answers, root=DIRECTORY):
         yield path, entries[key], answers[tag]
 
 
+@dataclass(frozen=True)
+class EditorResult:
+    text: str
+    delivery: dict
+
+
+OBSERVATIONS = (
+    "first_preview_ms",
+    "paste_ms",
+    "verify_ms",
+    "clipboard_restored",
+    "single_event",
+    "matched_readback",
+    "fallback",
+    "guarded",
+)
+
+
 def paired(spec, entries, answers, predict, root=DIRECTORY):
     rows = list(checked(spec, entries, answers, root))
     if not rows:
@@ -142,7 +168,14 @@ def paired(spec, entries, answers, predict, root=DIRECTORY):
         old = score(task, row["text"])
         measured["已上屏或保存的旧稿"].append(old)
         for name, value in predict(path).items():
-            trial = score(task, value)
+            if isinstance(value, EditorResult):
+                trial = score(task, value.text)
+                metrics = value.delivery
+                if metrics["landed"] != trial["landed"]:
+                    raise ValueError("Editor observation disagrees with the final text")
+                trial.update({k: metrics[k] for k in OBSERVATIONS if k in metrics})
+            else:
+                trial = score(task, value)
             measured.setdefault(name, []).append(trial)
             delta = trial["edits"] - old["edits"]
             wins[name + ("改善" if delta < 0 else "退步" if delta > 0 else "持平")] += 1
@@ -157,12 +190,16 @@ def paired(spec, entries, answers, predict, root=DIRECTORY):
                 "n",
                 "content",
                 "surface",
+                "optional_stop",
                 "exact",
                 "edits",
                 "characters",
                 "edit_pct",
             )
         }
+        if "matched_readback" in summary:
+            stats[name]["landed"] = summary["landed"]
+            stats[name].update({k: summary[k] for k in OBSERVATIONS if k in summary})
     return {
         "抽样": len(spec["clips"]),
         "标注": len(rows),
@@ -174,19 +211,99 @@ def paired(spec, entries, answers, predict, root=DIRECTORY):
     }
 
 
+def recent_counts(entries, edits, days, *, today=None, root=DIRECTORY, folder=FOLDER):
+    """Read-only coverage report. No audio is opened or fed to a model."""
+    from edit_intent import LABELS
+    from eval_feedback import valid_audio
+    from feedback import patch_for
+
+    if not 1 <= days <= 365:
+        raise ValueError("Expected 1 to 365 local calendar days")
+    end = today or date.today()
+    fields = (
+        "听写",
+        "仍有录音",
+        "有修改",
+        "修改处数",
+        "可回放且未留作盲听",
+        "对应修改处数",
+    )
+    daily = {
+        (end - timedelta(days=i)).isoformat(): Counter(dict.fromkeys(fields, 0))
+        for i in reversed(range(days))
+    }
+    manifest = folder / INDEX
+    held = set()
+    if manifest.exists():
+        held = {c["audio"] for c in read_manifest(manifest)["clips"]}
+    available = set()
+    for key in entries:
+        if not AUDIO_KEY.fullmatch(key) or key.split("/")[1] not in daily:
+            continue
+        day = daily[key.split("/")[1]]
+        day["听写"] += 1
+        if valid_audio(root / key):
+            day["仍有录音"] += 1
+            available.add(key)
+    labels = Counter()
+    seen = set()
+    for key, _, before, after, tags in edits:
+        if key not in entries or not AUDIO_KEY.fullmatch(key) or key in seen:
+            continue
+        day = daily.get(key.split("/")[1])
+        if day is None:
+            continue
+        patch = patch_for(before, after)
+        if not patch:
+            continue
+        seen.add(key)
+        day["有修改"] += 1
+        day["修改处数"] += len(patch)
+        if key in available and key not in held:
+            day["可回放且未留作盲听"] += 1
+            day["对应修改处数"] += len(patch)
+        # Never expose unrecognized data from a stale local classifier cache.
+        if not isinstance(tags, list) or len(tags) != len(patch):
+            labels["未分类"] += len(patch)
+        else:
+            for tag in tags:
+                labels[tag if isinstance(tag, str) and tag in LABELS else "未分类"] += 1
+    return {
+        "每日": daily,
+        "合计": {k: sum(day[k] for day in daily.values()) for k in fields},
+        "修改初判": labels,
+        "说明": "按录音日期去重，只统计能和原稿匹配的待确认修改。未观察到修改的听写，正确与否未知。",
+    }
+
+
 def main():
     from eval_feedback import history
 
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument(
+    action = p.add_mutually_exclusive_group()
+    action.add_argument(
         "--score", type=Path, help="Local review JSON, never published or promoted"
+    )
+    action.add_argument(
+        "--counts",
+        type=int,
+        metavar="DAYS",
+        help="Aggregate recent local edits without inference",
     )
     p.add_argument("--whisper", action="store_true")
     p.add_argument(
         "--refiner", action="store_true", help="Compare optional local Refiner"
     )
     args = p.parse_args()
-    entries = history()
+    entries = history(require_duration=True)
+    if args.counts is not None:
+        from offline.check_refiner import candidates
+
+        if not 1 <= args.counts <= 365 or args.whisper or args.refiner:
+            p.error("--counts takes 1 to 365 days and runs without model options")
+        report = recent_counts(entries, candidates(with_keys=True), args.counts)
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+        return
     if not args.score:
         spec = freeze(entries)
         atomic_write(FOLDER / PAGE, review_page(spec))
@@ -195,9 +312,7 @@ def main():
         )
         return
     spec = read_manifest(FOLDER / INDEX)
-    if args.score.is_symlink() or args.score.stat().st_size > 2_000_000:
-        raise ValueError("Invalid review file")
-    answers = labels(spec, json.loads(args.score.read_text(encoding="utf8")))
+    answers = read_labels(spec, args.score)
     from hotwords import apply_aliases
     from inference import QASR, WHISPER, Engine
     from layout import AUTO, format_text

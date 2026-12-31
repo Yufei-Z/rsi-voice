@@ -59,11 +59,34 @@ class Bundle(unittest.TestCase):
         duplicate = score(t, l + t["expected"] + "。" + r)
         self.assertTrue(duplicate["content"])
         self.assertFalse(duplicate["surface"])
+        self.assertFalse(duplicate["optional_stop"])
         self.assertTrue(duplicate["duplicate_end"])
         self.assertNotEqual(content("disable"), content("enable"))
         self.assertNotEqual(content("GUI"), content("gui"))
         self.assertNotEqual(content("024"), content("24"))
         self.assertNotEqual(content("01"), content("零一"))
+
+    def test_only_one_terminal_full_stop_may_be_missing(self):
+        t = {"expected": "请关闭 API，再重启。"}
+        plain = score(t, "请关闭API，再重启")
+        self.assertTrue(plain["optional_stop"])
+        self.assertFalse(plain["surface"])
+        self.assertEqual(plain["edits"], 1)
+        for value in (
+            "请关闭 API再重启",
+            "请关闭API，再重启！",
+            "",
+            "请关闭API，再重启。。",
+        ):
+            self.assertFalse(score(t, value)["optional_stop"])
+        self.assertFalse(score({"expected": "开吗？"}, "开吗")["optional_stop"])
+        self.assertFalse(
+            score({"expected": "试试。", "after": "好"}, "试试好")["optional_stop"]
+        )
+        yes = score(t, t["expected"])
+        self.assertEqual(summarize([yes, plain])["optional_stop"], 2)
+        del plain["optional_stop"]  # Legacy results do not encode this distinction.
+        self.assertNotIn("optional_stop", summarize([yes, plain]))
 
     def test_failures_stay_in_denominator(self):
         rows = [dict(id=t["id"], **score(t, "".join(parts(t)))) for t in cases()]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import threading
+import unicodedata
 from difflib import SequenceMatcher
 
 import AppKit as A
@@ -14,25 +15,42 @@ from PyObjCTools import AppHelper
 from inference import Engine
 from layout import REFINER, chunks
 from learning import risks
+from numerals import DIGITS, MEASURE
 
 TIMES = re.compile(
     r"凌晨|清晨|早上|上午|中午|下午|傍晚|晚上|午夜|半夜|今天|明天|后天|昨天|(?:周|星期|礼拜)[一二三四五六日天]"
 )
 TOKEN = re.compile(r"[A-Za-z]+|\d+(?:\.\d+)?%?|.", re.DOTALL)
+AMOUNT = re.compile(
+    rf"(?:[+\-−负正]?(?:\d+(?:\.\d+)?|[{DIGITS}十百千万亿]+))\s*{MEASURE.pattern}"
+)
+SIGN = re.compile(rf"[+\-−负正](?=[\d{DIGITS}十百千万亿])")
+ENGLISH = re.compile(r"[A-Za-z][A-Za-z0-9_]*")
 WORKER = threading.Lock()
 
 
 def warnings(before, after):
-    labels = ("开关或方向", "否定词", "数字", "时间")
+    labels = ("开关或方向", "否定词", "数字", "时间", "英文词")
 
     def scan(text):
-        return (*risks(text), TIMES.findall(text))
+        text = unicodedata.normalize("NFKC", text)
+        direction, negation, numbers = risks(text)
+        units = [re.sub(r"\s+", "", m[0]) for m in AMOUNT.finditer(text)]
+        return (
+            direction,
+            negation,
+            (numbers, units, SIGN.findall(text)),
+            TIMES.findall(text),
+            ENGLISH.findall(text),
+        )
 
     found = [
         name
         for name, a, b in zip(labels, scan(before), scan(after), strict=True)
         if a != b
     ]
+    if "开关或方向" in found and "英文词" in found:
+        found.remove("英文词")
     if len(after) < len(before) * 0.55:
         found.append("大段删减")
     return found
@@ -62,22 +80,29 @@ def differences(before, after):
     return old, new
 
 
+def sections(text, generate, cancelled):
+    """Use the same complete draft boundaries for a preview and its offline evaluation."""
+    result = []
+    for part in chunks(text, limit=280):
+        if cancelled.is_set():
+            return ""
+        if not part.strip():
+            continue
+        answer = generate(part)
+        if not isinstance(answer, str) or not answer.strip():
+            return ""
+        result.append(answer.strip())
+    return "\n".join(result)
+
+
 def propose(text, cancelled):
     # No access to the live dictation engine. Release this model even when the
     # preview was closed while the worker was generating the current section.
     engine = Engine()
     try:
-        result = []
-        for part in chunks(text, limit=280):
-            if cancelled.is_set():
-                return ""
-            if not part.strip():
-                continue
-            answer = engine.request(model=REFINER, text=part)
-            if not isinstance(answer, str) or not answer.strip():
-                return ""
-            result.append(answer.strip())
-        return "\n".join(result)
+        return sections(
+            text, lambda part: engine.request(model=REFINER, text=part), cancelled
+        )
     finally:
         engine.close()
 

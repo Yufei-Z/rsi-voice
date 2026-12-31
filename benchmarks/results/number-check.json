@@ -1,0 +1,62 @@
+{
+  "dataset": "fleurs",
+  "code_signature": "7e0b7b4bccb6389c4cd0f4c7f568de568d0a957b249d63a5f3f1cb0c914ae80c",
+  "qwen": {
+    "clips": 945,
+    "changed": 97,
+    "without_digits": 750,
+    "unexpected_before": 1,
+    "unexpected_after": 10,
+    "with_digits": 195,
+    "match_before": 59,
+    "match_after": 126,
+    "improved": 67,
+    "regressed": 0,
+    "new_digit_form": 9,
+    "new_form_matches_formatted_reference": 9,
+    "before_edit_pct": 9.8361,
+    "after_edit_pct": 8.9952,
+    "paired": {
+      "better": 88,
+      "tied": 848,
+      "worse": 9,
+      "exact_lost": 3,
+      "exact_gained": 16,
+      "delta_pp": -0.8409,
+      "prompt_clusters": 349,
+      "ci95_pp": [
+        -1.205,
+        -0.5126
+      ]
+    }
+  },
+  "whisper": {
+    "clips": 945,
+    "changed": 9,
+    "without_digits": 750,
+    "unexpected_before": 15,
+    "unexpected_after": 19,
+    "with_digits": 195,
+    "match_before": 164,
+    "match_after": 167,
+    "improved": 3,
+    "regressed": 0,
+    "new_digit_form": 4,
+    "new_form_matches_formatted_reference": 4,
+    "before_edit_pct": 16.4259,
+    "after_edit_pct": 16.4131,
+    "paired": {
+      "better": 5,
+      "tied": 936,
+      "worse": 4,
+      "exact_lost": 0,
+      "exact_gained": 0,
+      "delta_pp": -0.0127,
+      "prompt_clusters": 349,
+      "ci95_pp": [
+        -0.0801,
+        0.0548
+      ]
+    }
+  }
+}

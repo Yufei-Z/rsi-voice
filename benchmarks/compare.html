@@ -117,17 +117,18 @@ footer{padding-top:22px;font-size:12px}
 <input type="file" accept=".json,application/json" id="scoresFile" hidden>
 <button id="resume">导入分数</button><button id="export">导出分数 ↓</button></div></div>
 <p id="loadNote" role="status"></p>
-<div class="scroll"><table><thead><tr><th>输入法</th><th>已测</th><th>正确落位</th><th>正文一致</th><th>含标点一致</th><th>逐字一致</th><th>重复标点</th></tr></thead><tbody id="scores"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>输入法</th><th>已测</th><th>正确落位</th><th>正文一致</th><th>含标点一致</th><th>可省末句号</th><th>逐字一致</th><th>重复标点</th></tr></thead><tbody id="scores"></tbody></table></div>
 <p class="muted sub" id="note"></p>
 <div id="paired" hidden><div class="spread"><h2>逐题比较</h2>
 <div class="controls"><select id="pairA" aria-label="第一款输入法"></select><span class="muted">与</span>
 <select id="pairB" aria-label="第二款输入法"></select>
-<select id="criterion" aria-label="一致标准"><option value="surface">含标点一致</option><option value="content">正文一致</option><option value="exact">逐字一致</option></select></div></div>
+<select id="criterion" aria-label="一致标准"><option value="surface">含标点一致</option><option value="optional_stop">可省末句号</option><option value="content">正文一致</option><option value="exact">逐字一致</option></select></div></div>
 <p class="sub muted" id="scope"></p><div id="split"></div><p class="sub" id="failures"></p></div></section>
 <details><summary>怎样公平对比？</summary><ol>
 <li>名称只用来分组计分。请自行切换系统输入法，保持版本、标点偏好、音量和音频路线一致。用扬声器回录时，回声消除可能影响结果。建议用虚拟音频设备，并在测试后恢复原设置。</li>
 <li>播放前会还原题目的原文、光标与选区。倒数时启动听写，结束时停止，不要再点一次输入框。不要修改上屏文字。失败也要计入。同一个输入法每题仅保留最后一次核对结果。</li>
 <li>正确落位要求出现新文字、原来两侧完整保留，替换题还要移除旧选区。正文一致忽略标点和空白，保留字母大小写；含标点一致只忽略空白和兼容字符差异。逐字一致还会检查空格。答案固定，通顺的替代表达也可能失分。</li>
+<li>「可省末句号」按含标点一致计分，额外接受在文本框末尾少一个「。」。原有标点、逗号、问号仍要正确。旧分数文件没有保存输入内容，无法推断的题会标明需重测。</li>
 <li>手动试用无法准确测量停录到上屏的延迟。建议每款都完成相同 30 题，再比较分数。两种合成音色只覆盖一小部分普通话口述。</li>
 <li>导出的 JSON 只含题组版本、名称、题号和判定，不含输入文字。导入时只补充同一题组中的空缺分数，已有结果不变。逐题比较只使用双方都测过的题，未上屏仍计入。</li>
 </ol></details>
@@ -143,15 +144,21 @@ let i=0, timer, tick, peaks=[], running=false, epoch=0;
 const item=()=>tasks[i], records=()=>scores[subject()], parts=t=>[t.before||'',t.replace||'',t.after||''];
 const surface=t=>t.normalize('NFKC').replace(/\s/gu,''), content=t=>surface(t).replace(/[^\p{L}\p{N}\p{M}]/gu,'');
 const marks='。！？.?!，,、:：;；…';
+const canOmit=t=>!t.after&&t.expected.endsWith('。');
 function score(t,value){
   const [l,old,r]=parts(t), valid=value.startsWith(l)&&value.endsWith(r)&&value.length>=l.length+r.length;
   const text=valid?value.slice(l.length,value.length-r.length):'', landed=valid&&!!text.trim()&&(!old||!text.includes(old));
+  const matches=landed&&surface(text)===surface(t.expected);
   return {id:t.id,intact:valid,landed,content:landed&&content(text)===content(t.expected),
-    surface:landed&&surface(text)===surface(t.expected),exact:value===l+t.expected+r,
+    surface:matches,exact:value===l+t.expected+r,
+    optional_stop:matches||(landed&&canOmit(t)&&surface(text)===surface(t.expected.slice(0,-1))),
     duplicate_end:!!(valid&&r&&marks.includes(r[0])&&text.trimEnd()&&marks.includes(text.trimEnd().at(-1)))};
 }
 function button(text,click){const el=document.createElement('button');el.textContent=text;el.onclick=click;return el}
-function count(idx,key){return [...scores[idx].values()].filter(x=>x[key]).length}
+function count(idx,key){
+  const rows=[...scores[idx].values()];
+  return rows.every(x=>typeof x[key]==='boolean')?rows.filter(x=>x[key]).length:'待重测';
+}
 function paired(){
   const ids=scores.map((s,j)=>s.size?String(j):null).filter(k=>k!==null);
   $('paired').hidden=ids.length<2;
@@ -165,13 +172,14 @@ function paired(){
   const a=$('pairA').value;
   choose($('pairB'),ids.filter(v=>v!==a));
   const b=$('pairB').value, metric=$('criterion').value;
-  const both=tasks.filter(t=>scores[a].has(t.id)&&scores[b].has(t.id));
+  const common=tasks.filter(t=>scores[a].has(t.id)&&scores[b].has(t.id));
+  const both=common.filter(t=>[a,b].every(v=>typeof scores[v].get(t.id)[metric]==='boolean'));
   const groups=[[],[],[],[]];
   for(const t of both){
     const left=scores[a].get(t.id)[metric], right=scores[b].get(t.id)[metric];
     groups[left?(right?0:1):(right?2:3)].push(t);
   }
-  $('scope').textContent='共同测过 '+both.length+' / 30 题。'+(both.length?'点题号可回听，不会改动分数。':'请先让两款输入法各测一次同一题。');
+  $('scope').textContent='共同测过 '+common.length+' / 30 题。'+(common.length!==both.length?'其中 '+both.length+' 题可按此标准比较。':'')+(both.length?'点题号可回听，不会改动分数。':common.length?'请先重测旧记录中缺少此项的题。':'请先让两款输入法各测一次同一题。');
   $('split').replaceChildren(...['都符合参考稿','仅'+names[a]+'符合','仅'+names[b]+'符合','都有差异'].map((title,j)=>{
     const tile=document.createElement('article'), num=document.createElement('strong');
     num.textContent=groups[j].length;tile.append(title,num);
@@ -204,6 +212,11 @@ function restore(data){
       }
       valid((!clean.exact||clean.surface)&&(!clean.surface||clean.content)&&(!clean.content||clean.landed)&&(!clean.landed||clean.intact));
       valid(!clean.duplicate_end||(clean.intact&&t.after&&marks.includes(t.after[0])));
+      const inferred=clean.surface||!clean.content||!canOmit(t);
+      if(Object.hasOwn(raw,'optional_stop')){
+        valid(typeof raw.optional_stop==='boolean'&&(!inferred||raw.optional_stop===clean.surface));
+        clean.optional_stop=raw.optional_stop;
+      }else if(inferred)clean.optional_stop=clean.surface;
       staged[n].set(t.id,clean);
     }
   }
@@ -238,13 +251,21 @@ function redraw(){
   }));
   $('scores').replaceChildren(...names.map((name,idx)=>{
     const tr=document.createElement('tr');if(idx===subject())tr.className='now';
-    for(const v of [name,scores[idx].size+'/30',...['landed','content','surface','exact','duplicate_end'].map(k=>scores[idx].size?count(idx,k):'–')]){
+    for(const v of [name,scores[idx].size+'/30',...['landed','content','surface','optional_stop','exact','duplicate_end'].map(k=>scores[idx].size?count(idx,k):'–')]){
       const td=document.createElement('td');td.textContent=v;tr.append(td)
     }return tr;
   }));
   $('export').disabled=!scores.some(x=>x.size);
   paired();
   $('note').textContent=(records().size===30?'这一轮已完成。可切换输入法再测一轮。':'所有分数都是题数。请在关闭或刷新前导出，本页只在内存中计分。');
+  scores.forEach((rows,n)=>{
+    const missing=tasks.filter(t=>rows.has(t.id)&&rows.get(t.id).optional_stop===undefined);
+    if(!missing.length)return;
+    $('note').append(document.createElement('br'),names[n]+' · 旧分数缺少末句号判定，点题号重测 ');
+    for(const t of missing)$('note').append(button(t.id.toUpperCase(),()=>{
+      $('system').selectedIndex=n;openTask(tasks.indexOf(t));$('title').scrollIntoView({block:'center'});
+    }));
+  });
 }
 function draw(p=0){
   const c=$('wave'), g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
@@ -289,7 +310,7 @@ player.onended=()=>{if(running){halt();draw(1);$('state').textContent='请停录
 function judge(failed){
   halt();const t=item(), [l,,r]=parts(t), verdict=score(t,failed?parts(t).join(''):field.value);
   records().set(t.id,verdict);$('result').hidden=false;$('result').className=verdict.surface?'':'bad';
-  $('verdict').textContent=verdict.exact?'逐字一致':verdict.surface?'含标点一致，空格或字形有差异':!verdict.intact?'原有文字被改动':!verdict.landed?'未上屏':verdict.duplicate_end?'插入处重复标点':verdict.content?'正文一致，标点有差异':'正文有差异';
+  $('verdict').textContent=verdict.exact?'逐字一致':verdict.surface?'含标点一致，空格或字形有差异':verdict.optional_stop?'仅少一个末句号':!verdict.intact?'原有文字被改动':!verdict.landed?'未上屏':verdict.duplicate_end?'插入处重复标点':verdict.content?'正文一致，标点有差异':'正文有差异';
   $('reference').textContent='参考成稿　'+l+t.expected+r;$('spoken').textContent='合成台词　'+t.spoken;
   $('state').textContent='已计分';$('next').disabled=false;$('next').textContent=records().size===tasks.length?'看对照 ↓':'下一题 →';redraw();
 }

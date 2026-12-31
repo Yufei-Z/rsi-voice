@@ -11,7 +11,14 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 from edit_intent import LABELS, identity
-from feedback import MAX_CHARS, SENSITIVE, draft_variants, pending_files, read_pending
+from feedback import (
+    MAX_CHARS,
+    SENSITIVE,
+    draft_variants,
+    journal_rows,
+    pending_files,
+    read_pending,
+)
 from feedback_report import DATA
 from journal import DIRECTORY
 from learning import risks
@@ -37,11 +44,8 @@ def candidates(*, with_keys=False):
     for day, wanted in entries.items():
         variants = defaultdict(set)
         f = DIRECTORY / (day + ".jsonl")
-        if not f.is_file() or f.is_symlink():
-            continue
-        for line in f.read_text(encoding="utf8").splitlines():
+        for row in journal_rows(f):
             try:
-                row = json.loads(line)
                 for draft in draft_variants(row):
                     key = (row["audio"], draft)
                     if key in wanted and isinstance(row.get("transcript"), str):

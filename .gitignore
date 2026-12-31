@@ -17,11 +17,16 @@
 !/benchmarks/results/
 /benchmarks/results/*
 !/benchmarks/results/aasr.json
+!/benchmarks/results/aasr-v2.json
 !/benchmarks/results/agent.json
+!/benchmarks/results/public-agent.json
+!/benchmarks/results/preview-cost.json
+!/benchmarks/results/menu-review.json
 !/benchmarks/results/loopback.json
 !/benchmarks/results/number-check.json
 !/benchmarks/results/cleanup-check.json
 !/benchmarks/results/fleurs.json
+!/benchmarks/results/fleurs-v2.json
 !/practice/
 /practice/*
 !/practice/*.py
@@ -51,6 +56,7 @@ __pycache__/
 !/offline/recheck.py
 !/offline/replay.py
 !/offline/personal.py
+!/offline/editor.py
 !/offline/challenge.py
 !/offline/review.html
 !/offline/test_personal.py

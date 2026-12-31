@@ -29,6 +29,35 @@ class ReadmeFigureTests(unittest.TestCase):
     HAVE_DEPS, "Install requirements-benchmarks.txt for benchmark tests"
 )
 class ReplayTests(unittest.TestCase):
+    def test_preview_without_warnings_is_not_a_correctness_check(self):
+        from benchmarks.review import summarize
+
+        base = ["明天下午开会。", "我喜欢兰花。", "记得，记得放好。", "完整。"]
+        desired = base[:2] + ["记得放好。", "完整。"]
+        proposed = ["明天开会。", "我喜欢梅花。", desired[2], ""]
+        rows = [
+            {"audio": str(i), "oral": orig, "clean": target}
+            for i, (orig, target) in enumerate(zip(base, desired, strict=True))
+        ]
+        samples = {
+            str(i): {"original": a, "draft": b}
+            for i, (a, b) in enumerate(zip(base, proposed, strict=True))
+        }
+        out = summarize("aasr", rows, samples)
+        self.assertEqual(
+            (out["warnings"], out["unavailable"], out["unchanged"]), (1, 1, 0)
+        )
+        self.assertEqual(out["body"]["preview"]["paired"]["worse"], 2)
+        self.assertEqual(out["body"]["quiet_only"]["paired"]["worse"], 1)
+        self.assertEqual(out["body"]["quiet_only"]["paired"]["better"], 1)
+        self.assertNotIn("梅花", json.dumps(out, ensure_ascii=False))
+        rows[1]["oral"] = rows[0]["oral"]
+        out = summarize("fleurs", rows, samples)
+        self.assertEqual(out["body"]["preview"]["paired"]["prompt_clusters"], 3)
+        samples.pop("3")
+        with self.assertRaises(ValueError):
+            summarize("aasr", rows, samples)
+
     def test_markers_track_new_false_mentions_separately(self):
         from benchmarks.checks import critical_counts
 
@@ -56,6 +85,14 @@ class ReplayTests(unittest.TestCase):
         self.assertEqual(metrics["match_before"], 1)
         self.assertEqual(metrics["match_after"], 2)
         self.assertEqual(metrics["unexpected_after"], 0)
+        forms = number_check(
+            ["三十人。", "三十人。", "周一见。", "十九人。"],
+            ["三十人。", "三十一人。", "周一见。", "19人。"],
+        )
+        self.assertEqual(forms["unexpected_before"], 1)
+        self.assertEqual(forms["unexpected_after"], 3)
+        self.assertEqual(forms["new_digit_form"], 2)
+        self.assertEqual(forms["new_form_matches_formatted_reference"], 1)
 
     def test_normalization(self):
         self.assertEqual(score.normalize(" 變化，Ａbc Ｚ２! "), "变化abcz2")

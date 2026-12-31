@@ -41,6 +41,13 @@ def number_check(references, raw):
             stats["without_digits"] += 1
             stats["unexpected_before"] += bool(previous)
             stats["unexpected_after"] += bool(after)
+            if after and not previous:
+                # A written-out number in the reference can legitimately be
+                # rendered as digits. This extra check never alters the score.
+                stats["new_digit_form"] += 1
+                stats["new_form_matches_formatted_reference"] += (
+                    after == digits(normalize_numbers(target))
+                )
         ref = normalize(target, True)
         old.append(distance(ref, normalize(text, True)))
         new.append(distance(ref, normalize(candidate, True)))

@@ -1,0 +1,243 @@
+{
+  "aasr": {
+    "n": 510,
+    "warnings": 393,
+    "unchanged": 50,
+    "unavailable": 0,
+    "alerts": {
+      "否定词": 269,
+      "数字": 285,
+      "英文词": 96,
+      "大段删减": 62,
+      "时间": 46,
+      "开关或方向": 2
+    },
+    "body": {
+      "baseline_edit_pct": 32.5254,
+      "preview": {
+        "edit_pct": 8.7678,
+        "paired": {
+          "better": 422,
+          "tied": 56,
+          "worse": 32,
+          "exact_lost": 1,
+          "exact_gained": 76,
+          "delta_pp": -23.7575,
+          "ci95_pp": [
+            -25.8667,
+            -21.7578
+          ]
+        }
+      },
+      "quiet_only": {
+        "edit_pct": 30.6092,
+        "paired": {
+          "better": 62,
+          "tied": 446,
+          "worse": 2,
+          "exact_lost": 0,
+          "exact_gained": 14,
+          "delta_pp": -1.9162,
+          "ci95_pp": [
+            -2.4666,
+            -1.4135
+          ]
+        }
+      }
+    },
+    "surface": {
+      "baseline_edit_pct": 38.0333,
+      "preview": {
+        "edit_pct": 11.2848,
+        "paired": {
+          "better": 427,
+          "tied": 55,
+          "worse": 28,
+          "exact_lost": 1,
+          "exact_gained": 27,
+          "delta_pp": -26.7485,
+          "ci95_pp": [
+            -29.0331,
+            -24.5583
+          ]
+        }
+      },
+      "quiet_only": {
+        "edit_pct": 35.8461,
+        "paired": {
+          "better": 64,
+          "tied": 445,
+          "worse": 1,
+          "exact_lost": 0,
+          "exact_gained": 5,
+          "delta_pp": -2.1872,
+          "ci95_pp": [
+            -2.806,
+            -1.6172
+          ]
+        }
+      }
+    },
+    "code_signature": "88e6b8707ac350ba31ad652089620f8270447533b366090aecf5b4e87c0434e8",
+    "verbatim": {
+      "n": 76,
+      "warnings": 27,
+      "unchanged": 48,
+      "unavailable": 0,
+      "alerts": {
+        "数字": 26,
+        "时间": 15,
+        "英文词": 4
+      },
+      "body": {
+        "baseline_edit_pct": 1.8035,
+        "preview": {
+          "edit_pct": 3.1285,
+          "paired": {
+            "better": 8,
+            "tied": 50,
+            "worse": 18,
+            "exact_lost": 1,
+            "exact_gained": 5,
+            "delta_pp": 1.325,
+            "ci95_pp": [
+              0.2596,
+              2.4371
+            ]
+          }
+        },
+        "quiet_only": {
+          "edit_pct": 1.8035,
+          "paired": {
+            "better": 0,
+            "tied": 76,
+            "worse": 0,
+            "exact_lost": 0,
+            "exact_gained": 0,
+            "delta_pp": 0.0,
+            "ci95_pp": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      },
+      "surface": {
+        "baseline_edit_pct": 2.6234,
+        "preview": {
+          "edit_pct": 4.4184,
+          "paired": {
+            "better": 8,
+            "tied": 50,
+            "worse": 18,
+            "exact_lost": 1,
+            "exact_gained": 5,
+            "delta_pp": 1.795,
+            "ci95_pp": [
+              0.5887,
+              3.1294
+            ]
+          }
+        },
+        "quiet_only": {
+          "edit_pct": 2.6234,
+          "paired": {
+            "better": 0,
+            "tied": 76,
+            "worse": 0,
+            "exact_lost": 0,
+            "exact_gained": 0,
+            "delta_pp": 0.0,
+            "ci95_pp": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    }
+  },
+  "fleurs": {
+    "n": 945,
+    "warnings": 123,
+    "unchanged": 693,
+    "unavailable": 0,
+    "alerts": {
+      "数字": 117,
+      "英文词": 7,
+      "否定词": 2
+    },
+    "body": {
+      "baseline_edit_pct": 6.6723,
+      "preview": {
+        "edit_pct": 7.48,
+        "paired": {
+          "better": 61,
+          "tied": 712,
+          "worse": 172,
+          "exact_lost": 83,
+          "exact_gained": 22,
+          "delta_pp": 0.8077,
+          "prompt_clusters": 349,
+          "ci95_pp": [
+            0.4033,
+            1.2309
+          ]
+        }
+      },
+      "quiet_only": {
+        "edit_pct": 7.1967,
+        "paired": {
+          "better": 20,
+          "tied": 825,
+          "worse": 100,
+          "exact_lost": 53,
+          "exact_gained": 11,
+          "delta_pp": 0.5245,
+          "prompt_clusters": 349,
+          "ci95_pp": [
+            0.2933,
+            0.7804
+          ]
+        }
+      }
+    },
+    "surface": {
+      "baseline_edit_pct": 9.0411,
+      "preview": {
+        "edit_pct": 9.9406,
+        "paired": {
+          "better": 61,
+          "tied": 709,
+          "worse": 175,
+          "exact_lost": 32,
+          "exact_gained": 18,
+          "delta_pp": 0.8995,
+          "prompt_clusters": 349,
+          "ci95_pp": [
+            0.4418,
+            1.4202
+          ]
+        }
+      },
+      "quiet_only": {
+        "edit_pct": 9.538,
+        "paired": {
+          "better": 20,
+          "tied": 825,
+          "worse": 100,
+          "exact_lost": 19,
+          "exact_gained": 8,
+          "delta_pp": 0.4969,
+          "prompt_clusters": 349,
+          "ci95_pp": [
+            0.2794,
+            0.7393
+          ]
+        }
+      }
+    },
+    "code_signature": "7dbce2681474a12798a211b61a67d0875e257e506d28a9a0dd6c5bf2c7cc99d3"
+  },
+  "revision": "e41ca3654e2fc325f4e015b9127763d4b5ded5b8"
+}

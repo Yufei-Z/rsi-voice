@@ -169,6 +169,20 @@ def draft_variants(row):
             yield trimmed
 
 
+def journal_rows(path):
+    """A malformed or partially appended line must not hide an entire day's edits."""
+    if path.is_symlink() or not path.is_file():
+        return
+    with path.open("rb") as lines:
+        for line in lines:
+            try:
+                row = json.loads(line)
+            except (ValueError, RecursionError):
+                continue
+            if isinstance(row, dict):
+                yield row
+
+
 def journal_text(audio, base=None, *, journals=None):
     """Use the first logged output for an audit, the matched retry for a patch."""
     if not AUDIO_KEY.fullmatch(audio):
@@ -179,9 +193,8 @@ def journal_text(audio, base=None, *, journals=None):
     if journals is not None and journal in journals:
         return journals[journal][(audio, base)]
     entries = {}
-    for line in journal.read_text(encoding="utf8").splitlines():
+    for saved in journal_rows(journal):
         try:
-            saved = json.loads(line)
             key = saved["audio"]
             if journals is None and key != audio:
                 continue

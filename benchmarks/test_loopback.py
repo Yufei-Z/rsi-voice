@@ -4,7 +4,7 @@ import importlib.util
 import unittest
 from unittest.mock import Mock
 
-from benchmarks.agent_report import FLAGS, TIMES, compare
+from benchmarks.agent_report import FLAGS, TIMES, compare, safe_trial
 from benchmarks.loopback import device, verify_audio
 from benchmarks.tasks import PIN, VERSION, cases
 
@@ -79,6 +79,20 @@ class LoopTests(unittest.TestCase):
         for bad in [sig[:-4], bytes(len(sig)), sig + sig, sig[::-1]]:
             with self.assertRaises(RuntimeError):
                 verify_audio(sig, bad)
+
+    def test_new_and_legacy_stop_flags(self):
+        row = {
+            **dict.fromkeys(FLAGS, True),
+            **dict.fromkeys(TIMES),
+            "id": "n01",
+            "edits": 0,
+            "characters": 10,
+        }
+        self.assertNotIn("optional_stop", safe_trial(row))
+        self.assertTrue(safe_trial(dict(row, optional_stop=True))["optional_stop"])
+        for bad in (1, "false", False, None):
+            with self.assertRaises(ValueError):
+                safe_trial(dict(row, optional_stop=bad))
 
     def test_reject_mixed_conditions_and_dropped_audio(self):
         base = dict.fromkeys(FLAGS, True)

@@ -122,6 +122,11 @@ class Numerals(unittest.TestCase):
 
         for n in range(10000):
             self.assertEqual(_integer(spelling(n)), str(n), spelling(n))
+            self.assertEqual(normalize_numbers(spelling(n) + "。"), str(n))
+            code = f"{n:04d}"
+            spoken = "".join("零一二三四五六七八九"[int(c)] for c in code)
+            self.assertEqual(normalize_numbers(spoken + "。"), code)
+            self.assertEqual(normalize_numbers(code), code)
 
     def test_disable_independently(self):
         engine = Mock()

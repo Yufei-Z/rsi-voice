@@ -28,6 +28,17 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(preview.differences("明天", "明天。"), ([], [(2, 1)]))
         self.assertEqual(preview.differences("明天。", "明天"), ([(2, 1)], []))
 
+    def test_unit_sign_and_term_changes_are_visible(self):
+        for a, b in (
+            ("买三张票", "买两张票"),
+            ("温度是−5度", "温度是5度"),
+            ("调至负三", "调至三"),
+            ("长度是10米", "长度是10厘米"),
+        ):
+            self.assertIn("数字", preview.warnings(a, b))
+        self.assertIn("英文词", preview.warnings("用 Skill 配置", "用 Scale 配置"))
+        self.assertEqual(preview.warnings("用 SSD，留 ３ GB", "用SSD，留3GB。"), [])
+
     @patch.object(preview, "Engine")
     def test_cancel_after_one_chunk_or_exception_releases_engine(self, factory):
         stop = threading.Event()

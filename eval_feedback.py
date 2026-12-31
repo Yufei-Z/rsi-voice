@@ -2,6 +2,7 @@
 
 import base64
 import json
+import math
 import re
 import wave
 from collections import Counter
@@ -13,7 +14,7 @@ from time import monotonic
 from benchmark_layout import marks
 from benchmark_revisions import distance
 from edit_intent import classify_pending
-from feedback import AUDIO_KEY, REPORTS, digest, pending_files, read_pending, save_json
+from feedback import AUDIO_KEY, REPORTS, digest, journal_rows, pending_files, read_pending, save_json
 from hotwords import apply_aliases, prompts
 from inference import QASR, WHISPER, Engine
 from journal import DIRECTORY
@@ -57,15 +58,26 @@ def read_json(path, default):
         return default
 
 
-def history():
+def history(directory=None, *, require_duration=False):
+    """Legacy rows without timing can explain edits but cannot seed a blind replay."""
     entries = {}
-    for file in sorted(DIRECTORY.glob("????-??-??.jsonl")):
-        for line in file.read_text(encoding="utf8").splitlines():
+    source = DIRECTORY if directory is None else directory
+    for file in sorted(source.glob("????-??-??.jsonl")):
+        for row in journal_rows(file):
             try:
-                row = json.loads(line)
-                if AUDIO_KEY.fullmatch(row.get("audio", "")) and row.get("text"):
+                seconds = row.get("audio_seconds")
+                if (
+                    AUDIO_KEY.fullmatch(row.get("audio", ""))
+                    and isinstance(row.get("text"), str)
+                    and row["text"].strip()
+                    and isinstance(row.get("transcript"), str)
+                    and (
+                        not require_duration and "audio_seconds" not in row
+                        or type(seconds) in (int, float) and math.isfinite(seconds) and seconds > 0
+                    )
+                ):
                     entries.setdefault(row["audio"], row)
-            except (AttributeError, ValueError, TypeError):
+            except (TypeError, OverflowError):
                 continue
     return entries
 

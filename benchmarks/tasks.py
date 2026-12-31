@@ -103,12 +103,21 @@ def score(item, result):
     inserted = result[len(before) : len(result) - len(after)] if valid else ""
     changed = bool(inserted.strip() and (not old or old not in inserted))
     expected = item["expected"]
+    matches = valid and changed and surface(inserted) == surface(expected)
     return {
         "intact": valid,
         "landed": valid and changed,
         "content": valid and changed and content(inserted) == content(expected),
         "exact": result == before + expected + after,
-        "surface": valid and changed and surface(inserted) == surface(expected),
+        "surface": matches,
+        "optional_stop": matches
+        or (
+            valid
+            and changed
+            and not after
+            and expected.endswith("。")
+            and surface(inserted) == surface(expected[:-1])
+        ),
         "duplicate_end": bool(
             valid
             and after
@@ -154,6 +163,7 @@ def summarize(items):
                 ),
             }
     for k in (
+        "optional_stop",
         "clipboard_restored",
         "single_event",
         "matched_readback",
